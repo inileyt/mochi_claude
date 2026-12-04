@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accessibility fixture</title>
+<!--
+  Deliberate problems for the a11y phase to find:
+   - no lang on <html>
+   - heading outline skips h2 (h1 → h3)
+   - an <img> with no alt
+   - an icon-only button with no accessible name
+   - a low-contrast paragraph (#adadad on white ≈ 2.3:1)
+   - a positive tabindex
+  And some things done right: a <main>, a <nav>, a skip link, a labelled input.
+-->
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #16161d; background: #fff; }
+  header, main, footer { padding: 24px 40px; }
+  .faint { color: #adadad; }           /* fails AA on white */
+  .good { color: #16161d; }            /* passes */
+  .icon { width: 40px; height: 40px; border: 0; background: #eee; border-radius: 8px; }
+  nav a { margin-right: 12px; }
+  .skip { position: absolute; left: -999px; }
+</style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <strong>Logo</strong>
+    <nav aria-label="Primary"><a href="#a">Home</a><a href="#b">About</a></nav>
+    <button class="icon" type="button">★</button>            <!-- no accessible name -->
+  </header>
+  <main id="main">
+    <h1>Welcome</h1>
+    <h3>A subsection under a skipped level</h3>               <!-- h1 → h3 -->
+    <p class="good">This paragraph has good contrast and reads clearly.</p>
+    <p class="faint">This paragraph is too light grey and fails WCAG AA contrast.</p>
+    <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='80'%3E%3Crect width='120' height='80' fill='%23cdb4db'/%3E%3C/svg%3E" width="120" height="80"> <!-- no alt -->
+    <img alt="A labelled decorative square" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='80'%3E%3Crect width='120' height='80' fill='%23ffd166'/%3E%3C/svg%3E" width="120" height="80">
+    <form>
+      <label for="email">Email</label>
+      <input id="email" type="email" name="email">
+      <input type="text" name="nolabel" placeholder="No label here" tabindex="3"> <!-- positive tabindex, no name -->
+      <button type="submit">Subscribe</button>
+    </form>
+  </main>
+  <footer><small>© Example</small></footer>
+</body>
+</html>

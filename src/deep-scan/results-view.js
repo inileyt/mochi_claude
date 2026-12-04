@@ -57,6 +57,20 @@
   });
 
   D.views.push((scan, h, t) => {
+    const tv = scan.spec.themeVariants, a = scan.spec.a11y;
+    if (!tv && !a) return null;
+    const lines = [];
+    if (tv) lines.push(tv.dark?.responds ? `${t('deep.theme.dark')}: ${tv.dark.background} / ${tv.dark.text}` : t('deep.theme.none'));
+    if (a) {
+      lines.push(`${t('deep.a11y.contrast')}: ${a.contrast.failAA}/${a.contrast.checked}`);
+      lines.push(`${t('deep.a11y.issues')}: ${a.issues.length}`);
+    }
+    return h('section', { class: 'deep-sec', 'data-sec': 'a11y' }, h('h4', { text: t('deep.h.a11y') }),
+      h('pre', { text: lines.join('\n') }),
+      a && a.issues.length ? h('ul', { class: 'deep-outline' }, ...a.issues.slice(0, 5).map(i => h('li', { text: i.replace(/`/g, '') }))) : null);
+  });
+
+  D.views.push((scan, h, t) => {
     const a = scan.spec.approximations || [];
     const partial = scan.spec.source?.partial || [];
     if (!a.length && !partial.length) return null;

@@ -148,6 +148,32 @@
       for (const v of s.media.videos) out.push(`- video \`${v.selector}\` ${v.w}×${v.h}${v.background ? ' (background: autoplay, muted, loop)' : ''}`);
       out.push('');
     }
+    if (s.themeVariants) {
+      const tv = s.themeVariants, d = tv.dark || {};
+      out.push('## Theme (light / dark)', '', `- Default theme: **${tv.default}** (light background \`${tv.light?.background}\`, text \`${tv.light?.text}\`).`);
+      if (d.responds) {
+        out.push(`- **Dark theme — present** (${d.via.join('; ')}). Recreate it under \`@media (prefers-color-scheme: dark)\`${d.screenshot ? ` (see \`${d.screenshot}\`)` : ''}:`,
+          `  - background \`${d.background}\`, text \`${d.text}\``,
+          d.backgrounds?.length ? `  - backgrounds: ${d.backgrounds.join(', ')}` : '',
+          d.texts?.length ? `  - text colours: ${d.texts.join(', ')}` : '');
+      } else out.push(`- Dark theme: **none detected**. ${d.note}`);
+      out.push('');
+    }
+
+    if (s.a11y) {
+      const a = s.a11y;
+      out.push('## Accessibility & semantics', '', 'Keep these in the rebuild — they are part of doing the page properly, not extras.', '');
+      out.push(`- Document: lang \`${a.document.lang || 'missing'}\`, dir \`${a.document.dir}\`.`);
+      if (a.headingOutline?.length) out.push(`- Heading outline: ${a.headingOutline.map(h => `h${h.level} ${h.text}`).join(' → ')}${a.headings.skippedLevel ? ' — **a level is skipped**' : ''}.`);
+      out.push(`- Landmarks: ${a.landmarks.list.length ? a.landmarks.list.map(l => l.role + (l.label ? ` "${l.label}"` : '')).join(', ') : 'none'} (main ×${a.landmarks.mainCount}).`);
+      out.push(`- Images: ${a.images.total} — ${a.images.withAlt} described, ${a.images.decorative} decorative (\`alt=""\`), ${a.images.missingAlt} missing \`alt\`${a.images.missingSelectors?.length ? ` (e.g. ${a.images.missingSelectors.slice(0, 4).map(x => `\`${x}\``).join(', ')})` : ''}.`);
+      out.push(`- Controls: ${a.controls.total} interactive, ${a.controls.focusable} focusable${a.controls.unnamed.length ? `; **${a.controls.unnamed.length} with no accessible name** (${a.controls.unnamed.slice(0, 5).map(u => `\`${u.selector}\``).join(', ')}) — add \`aria-label\`` : '; all have names'}.${a.controls.skipLink ? ' Has a skip link.' : ''}${a.controls.positiveTabindex.length ? ` **Positive tabindex on ${a.controls.positiveTabindex.length}** — avoid.` : ''}`);
+      out.push(`- Contrast (WCAG AA): checked ${a.contrast.checked} text samples, **${a.contrast.failAA} fail**. ${a.contrast.note}`);
+      for (const w of a.contrast.worst.slice(0, 6)) out.push(`  - \`${w.selector}\`: ${w.ratio}:1 (needs ${w.need}:1) — text \`${w.fg}\` on \`${w.bg}\`, ${w.size}px${w.large ? ' large' : ''}`);
+      if (a.issues?.length) out.push('', '**Fix in the rebuild:**', ...a.issues.map(i => `- ${i}`));
+      out.push('');
+    }
+
     if (s.approximations?.length) out.push('## Approximate — rebuild these by hand', '', ...s.approximations.map(a => `- **${a.what}** (\`${a.where}\`): ${a.note}`), '');
     out.push('## Not captured', '', ...(s.limits || []).map(l => `- ${l}`), '');
     if (s.notes?.length) out.push('## Notes', '', ...s.notes.map(n => `- ${n}`), '');
