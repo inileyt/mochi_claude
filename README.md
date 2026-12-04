@@ -232,6 +232,14 @@ With all the new scanners the menu had grown long, so a few things merged: **Dee
 
 In **Scan the hero**, **⟲ Record reveals** now scrolls each below-the-fold element into view and samples its **real** transform/opacity motion, rebuilding the exact reveal `@keyframes` instead of an estimate. The page is restored afterwards.
 
+## Smarter Deep scan, and multi-page/-site projects (v1.43)
+
+Deep scan now **measures** a lot more of what a rebuild used to miss, each result tagged `measured` / `inferred` / `unknown`: **pointer effects** (magnetic buttons, cursor followers, 3D tilt, proximity), **canvas/WebGL motion** (where it moves and its loop period), **scroll-linked (scrub) curves**, the **real library versions** on the page (GSAP, Three.js, Lottie…), **text & colour animations** (counters, typewriters, animating gradients), and **fine details** — form fields (with validation and `<select>` options), SVG animations (SMIL / CSS / line-draw) and CSS effects (filter, blend, mask, clip-path, backdrop-filter). JavaScript motion also gets a proper **cubic-bezier easing fit**.
+
+And you can now build a whole site: after a scan, **Add this page**, scan more pages (or other sites), then **Combine** them into one zip — shared tokens and one shared layout for a single site, or a self-contained folder per page for different sites.
+
+(Also: **Live Edit** no longer makes Claude build an HTML artifact — it asks for CSS only, which Mochi applies to the live page.)
+
 ## Deep scan reads the source, not only the render (v1.42)
 
 The rest of a Deep scan measures the page as it's drawn on screen. A new step also keeps what lives in the files but may never show: the page's own CSS **verbatim** — every rule, every `@keyframes` (including ones nothing on screen triggered) and the media-query rules for widths you weren't viewing — plus a list of the page's scripts. So an AI handed the spec rebuilds from the real code instead of a reconstruction.

@@ -1086,6 +1086,7 @@
     'whatsNew.1_40_0': "Novos scanners: Escanear um vídeo (fontes, pôster, ajustes de reprodução → HTML limpo) e Escanear o hero — mantém as animações CSS da seção do topo, recria seus reveals ao rolar e identifica heros 3D/WebGL (Three.js). Clique em mim → Ferramentas → Scanners.",
     'whatsNew.1_41_0': "Novidade: um menu de Ferramentas mais enxuto — Scanners de 7 para 5, Escanear animacao agora dentro de Escanear o hero. E ali, Gravar reveals rola a pagina para capturar o movimento real de cada reveal (nao uma estimativa). Clique em mim, Ferramentas.",
     'whatsNew.1_42_0': "Novidade: o Deep scan agora tambem le os arquivos-fonte da sua pagina — o CSS exato (cada @keyframes, ate os que a varredura ao vivo nunca mostrou) sai como source.css e o seu HTML como source.html, para que uma reconstrucao com IA parta do codigo real. Clique em mim, Ferramentas.",
+    'whatsNew.1_43_0': "O Deep scan ficou bem mais esperto — mede efeitos do mouse, canvas e movimento ligado ao scroll, contadores, formulários, SVG e efeitos CSS e as bibliotecas reais — e você pode combinar várias páginas ou sites numa reconstrução. Clique em mim, Ferramentas.",
     'anim.kind.canvas': "animação em canvas",
     'menu.group.look': "Ver a página",
     'menu.group.capture': "Capturar da página",
