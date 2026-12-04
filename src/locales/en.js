@@ -1086,6 +1086,7 @@
     'whatsNew.1_40_0': "New scanners: Scan a video (sources, poster, play settings → clean HTML) and Scan the hero — it keeps the top section's CSS animations, rebuilds its scroll reveals, and spots 3D/WebGL (Three.js) heroes. Click me → Tools → Scanners.",
     'whatsNew.1_41_0': "New: a tidier Tools menu — Scanners went 7 to 5, with Scan animation folded into Scan the hero. And in Scan the hero, Record reveals scrolls the page to capture each scroll reveal's real motion (not an estimate). Click me, Tools.",
     'whatsNew.1_42_0': "New: Deep scan now reads your page's source files too — the exact CSS (every @keyframes, even ones the live scan never showed) ships as source.css and your own HTML as source.html, so an AI rebuild works from the real code. Click me, Tools.",
+    'whatsNew.1_43_0': "Deep scan got much smarter — it measures mouse effects, canvas & scroll-linked motion, counters, forms, SVG & CSS effects and the real libraries — and you can combine several pages or sites into one rebuild. Click me, Tools.",
     'anim.kind.canvas': "canvas animation",
     'menu.group.look': "Look at the page",
     'menu.group.capture': "Capture from the page",
