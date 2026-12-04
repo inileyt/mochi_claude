@@ -9,7 +9,7 @@
 (() => {
   const Mochi = (globalThis.Mochi = globalThis.Mochi || {});
   const D = Mochi.deepScan;
-  const sel = n => Mochi.deepStructure.sel(n);
+  const selOf = el => Mochi.deepStructure.sel({ tag: el.tagName.toLowerCase(), id: el.id || null, cls: [...el.classList].slice(0, 2) });
   const clip = (s, n = 80) => { s = (s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
   /** The colour painted behind an element: the first opaque ancestor background, semi-transparent layers composited. */
@@ -81,7 +81,7 @@
       if (!inPage(el) || !visible(el)) continue;
       imgTotal++;
       const alt = el.getAttribute('alt');
-      if (alt === null) { imgMissing++; if (missingAlt.length < 10) missingAlt.push(sel(el)); }
+      if (alt === null) { imgMissing++; if (missingAlt.length < 10) missingAlt.push(selOf(el)); }
       else if (alt.trim() === '') imgDecorative++;
       else imgAlt++;
       await scan.breathe?.();
@@ -93,11 +93,11 @@
       if (!inPage(el) || !visible(el)) continue;
       if (el.matches('input[type="submit"],input[type="button"],input[type="reset"]') && el.value?.trim()) { controls++; continue; }
       controls++;
-      if (!accName(el)) unnamed.push({ selector: sel(el), tag: el.tagName.toLowerCase(), type: el.getAttribute('type') || null });
+      if (!accName(el)) unnamed.push({ selector: selOf(el), tag: el.tagName.toLowerCase(), type: el.getAttribute('type') || null });
     }
 
     // ——— focus order risks & skip link ———
-    const positiveTabindex = [...document.querySelectorAll('[tabindex]')].filter(el => inPage(el) && +el.getAttribute('tabindex') > 0).map(sel).slice(0, 10);
+    const positiveTabindex = [...document.querySelectorAll('[tabindex]')].filter(el => inPage(el) && +el.getAttribute('tabindex') > 0).map(selOf).slice(0, 10);
     const focusable = [...document.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]')].filter(el => inPage(el) && visible(el)).length;
     const skipLink = [...document.querySelectorAll('a[href^="#"]')].slice(0, 6).some(a => inPage(a) && /\b(skip|jump)\b/i.test(a.textContent || a.getAttribute('aria-label') || ''));
 
@@ -117,7 +117,7 @@
       checked++;
       if (ratio + 0.05 < need) {
         failAA++;
-        worst.push({ selector: sel(n.el), ratio: Math.round(ratio * 100) / 100, need, fg: color.hex(fg), bg: color.hex(bg), size: Math.round(size), large });
+        worst.push({ selector: selOf(n.el), ratio: Math.round(ratio * 100) / 100, need, fg: color.hex(fg), bg: color.hex(bg), size: Math.round(size), large });
       }
       if (++k % 300 === 0) await scan.breathe?.();
     }
