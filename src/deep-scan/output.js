@@ -54,6 +54,37 @@
       h('div', { class: 'row' }, h('button', { class: 'px-btn primary', type: 'button', onclick: async () => { await Mochi.ui.copyText(entry.paste || '', ctx.companion.shadow); ctx.actions?.copied?.(Mochi.t('deep.summary')); } }, Mochi.t('deep.copySummary'))));
   };
 
+  /** Build + download one zip that combines every page saved in this site's project. */
+  D.combineDownload = async ctx => {
+    const entries = await D.project.list();
+    if (!entries.length) return null;
+    const bytes = Mochi.zip.build(D.combine(entries));
+    const name = D.combineName(entries);
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+    const a = Mochi.ui.h('a', { href: url, download: name, style: { display: 'none' } });
+    ctx.companion.shadow.append(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+    ctx.actions?.downloaded?.(name);
+    return { name, pages: entries.length };
+  };
+
+  /** The "site project" controls in the results panel: add this page, combine, clear. Self-updating. */
+  function projectSection(scan, ctx) {
+    const { h } = Mochi.ui, t = Mochi.t;
+    const row = h('div', { class: 'row deep-project' });
+    async function refresh(sayAdded) {
+      let n = 0; try { n = await D.project.count(); } catch (_) { /* no IndexedDB */ }
+      const kids = [h('button', { class: 'px-btn', type: 'button', 'data-act': 'deep-add', onclick: async ev => { ev.currentTarget.disabled = true; try { await D.project.add(scan); } catch (_) { /* ignore */ } refresh(true); } }, t('deep.addPage'))];
+      if (n >= 2) kids.push(h('button', { class: 'px-btn primary', type: 'button', 'data-act': 'deep-combine', onclick: () => D.combineDownload(ctx).catch(() => {}) }, t('deep.combine', { n })));
+      if (n >= 1) kids.push(h('button', { class: 'px-btn', type: 'button', 'data-act': 'deep-clear', onclick: async () => { await D.project.clear().catch(() => {}); refresh(); } }, t('deep.clearProject')));
+      row.replaceChildren(h('span', { class: 'note', text: n ? t('deep.projectCount', { n }) : t('deep.projectHint') }), ...kids);
+      if (sayAdded) ctx.companion?.say?.(t('deep.pageAdded'), 2800);
+    }
+    refresh();
+    return h('section', { class: 'deep-sec', 'data-sec': 'project' }, h('h4', { text: t('deep.h.project') }), row);
+  }
+  D.projectSection = projectSection;
+
   D.finish = async (scan, ctx) => {
     const { h } = Mochi.ui;
     const t = Mochi.t;
@@ -61,6 +92,7 @@
     const sections = D.views.map(v => { try { return v(scan, h, t); } catch (_) { return null; } }).filter(Boolean);
     const body = h('div', { class: 'deep deep-results' },
       h('p', { text: t('deep.doneText', { s: Math.round((scan.spec.source.ms || 0) / 1000), shots: scan.shots.length }) }),
+      projectSection(scan, ctx),
       ...sections);
     const footer = h('div', { class: 'row' },
       h('button', { class: 'px-btn primary', type: 'button', 'data-act': 'deep-download', onclick: () => D.download(scan, ctx) }, `⤓ ${t('deep.download')}`),
@@ -69,14 +101,24 @@
     ctx.panel.view = 'deep-results';
   };
 
+  const toB64 = bytes => { let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); };
+
   Mochi.debugHooks = Mochi.debugHooks || {};
   // Test hook: the zip of the last deep scan, as base64 (local test pages only).
   Mochi.debugHooks.deepZip = async () => {
     const scan = D.last;
     if (!scan) return null;
     const bytes = Mochi.zip.build(await D.files(scan));
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return { name: D.zipName(scan), base64: btoa(bin) };
+    return { name: D.zipName(scan), base64: toB64(bytes) };
+  };
+  // Multi-page project test hooks.
+  Mochi.debugHooks.deepProjectAdd = async () => (D.last ? D.project.add(D.last) : null);
+  Mochi.debugHooks.deepProjectCount = async () => D.project.count();
+  Mochi.debugHooks.deepProjectClear = async () => { await D.project.clear(); return true; };
+  Mochi.debugHooks.deepCombine = async () => {
+    const entries = await D.project.list();
+    if (!entries.length) return null;
+    const bytes = Mochi.zip.build(D.combine(entries));
+    return { name: D.combineName(entries), base64: toB64(bytes), pages: entries.length };
   };
 })();

@@ -51,17 +51,20 @@
       // The marker goes first so it survives even if the page shortens a long message (that is how
       // Mochi knows the answer is for this question); it is repeated at the end for readability.
       MARK(q.id),
-      `Please change ${q.whole ? 'this web page' : 'this part of a web page'}: ${String(q.wish || '').trim()}`,
+      `I'm restyling ${q.whole ? 'a web page' : 'one element on a web page'} that is **already open in my browser**. I only need the CSS — a Mochi extension will add it to the live page for me.`,
+      `**Do NOT build a web page, an HTML file, a component or an artifact, and do NOT rewrite the HTML.** Reply in chat with one \`\`\`css code block (a short note after it is fine). The HTML below is only context.`,
+      '',
+      `The change I want: ${String(q.wish || '').trim()}`,
       '',
       `Page: ${q.title || ''} (${q.url || ''})`,
       q.whole ? `Whole page (selector \`${q.selector}\`).` : `Element: \`${q.selector}\` — a <${q.tag}>, ${q.size}.`,
     ];
     if (q.styles) lines.push(`Its current look: ${q.styles}`);
-    if (q.html) lines.push('', 'Its HTML (shortened):', '```html', q.html, '```');
+    if (q.html) lines.push('', 'Its HTML (context only — do not recreate it):', '```html', q.html, '```');
     if (q.current) lines.push('', 'The CSS I applied so far (change it, keep what still fits):', '```css', q.current, '```');
     lines.push(
       '',
-      'Answer with ONE ```css code block: CSS that makes this change when it is added to the page.',
+      'Answer with exactly ONE ```css code block — only the CSS that makes this change when added to the page (no `<style>` tag, no HTML around it).',
       `Target \`${q.selector}\` (or elements inside it), use !important where the page's own CSS would win, and don't use @import, url() to other sites or JavaScript.`,
     );
     if (LANGS[q.lang]) lines.push(`(You may explain in ${LANGS[q.lang]}, briefly, after the code.)`);

@@ -34,6 +34,6 @@ assert.equal(L.fromBlocks([{ lang: 'html', text: '<p>' }, { lang: 'css', text: '
 
 // The question: the wish, the element, one css block, the marker.
 const q = L.question({ id: 'k1', wish: 'make the title bigger', url: 'https://a.example/', title: 'A', selector: '#hero h1', tag: 'h1', size: '600×48px', styles: 'font 32px/1.2 Inter 700, color #111', html: '<h1>Hello</h1>', lang: 'hy' });
-for (const want of ['make the title bigger', '`#hero h1`', 'ONE ```css code block', '```html\n<h1>Hello</h1>\n```', 'Armenian', '[Mochi Live Edit #k1]']) assert.ok(q.includes(want), `question lacks ${want}`);
+for (const want of ['make the title bigger', '`#hero h1`', 'ONE ```css code block', '```html\n<h1>Hello</h1>\n```', 'Armenian', '[Mochi Live Edit #k1]', 'already open in my browser', 'Do NOT build']) assert.ok(q.includes(want), `question lacks ${want}`);
 assert.ok(L.question({ id: 'k2', wish: 'x', selector: 'body', whole: true, current: 'body{a:b}' }).includes('```css\nbody{a:b}\n```'), 'the current CSS for a tweak');
 console.log('ok   live css: sanitizer (imports, remote urls/fonts, scripts), CSS from answers, the question');
