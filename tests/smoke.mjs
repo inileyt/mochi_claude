@@ -1016,6 +1016,27 @@ groups.deepscan = async () => {
       await p.close();
       return `counter→${counter.to}${counter.suffix}, typed "${typer.finalText.slice(0, 16)}…", ${fx.colorAnimations.length} colour`;
     });
+    await check('deep: multi-page project — two pages of a site combine into one zip', async () => {
+      const p1 = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?mp=1`);
+      await hook(p1, 'deepProjectClear');
+      await hook(p1, 'deepScan', { only: ['structure', 'tokens', 'shots'] }, 90000);
+      assert(await hook(p1, 'deepProjectAdd') === 1, 'first page added');
+      await p1.close();
+      const p2 = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?mp=2`);
+      assert(await hook(p2, 'deepProjectCount') === 1, 'the project survived navigating to the next page');
+      await hook(p2, 'deepScan', { only: ['structure', 'tokens', 'shots'] }, 90000);
+      assert(await hook(p2, 'deepProjectAdd') === 2, 'second page added');
+      const z = await hook(p2, 'deepCombine');
+      assert(z && z.pages === 2, 'combine reports 2 pages: ' + JSON.stringify(z && z.pages));
+      const files = unzipStore(Buffer.from(z.base64, 'base64'));
+      assert(files['SITE.md'] && files['PROMPT.md'] && files['tokens.css'], 'root SITE/PROMPT/tokens: ' + Object.keys(files).slice(0, 8));
+      const dirs = [...new Set(Object.keys(files).filter(n => n.startsWith('pages/')).map(n => n.split('/')[1]))];
+      assert(dirs.length === 2 && dirs.every(d => files[`pages/${d}/SPEC.md`]), 'two page folders each with SPEC.md: ' + dirs);
+      assert(/whole-site rebuild/.test(files['SITE.md'].toString('utf8')), 'SITE.md is a site spec');
+      await hook(p2, 'deepProjectClear');
+      await p2.close();
+      return `${z.pages} pages → ${dirs.join(', ')}`;
+    });
     await check('deep: screenshots — full page at 4 widths + one per section, with Mochi hidden', async () => {
       const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?shots`);
       const r = await hook(p, 'deepScan', { only: ['structure', 'scroll', 'shots'] }, 120000);

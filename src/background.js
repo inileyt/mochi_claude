@@ -92,6 +92,8 @@ const FILES = [
   'src/deep-scan/source.js',
   'src/deep-scan/libs.js',
   'src/deep-scan/content.js',
+  'src/deep-scan/project.js',
+  'src/deep-scan/combine.js',
   'src/deep-scan/output.js',
   'src/deep-scan/spec-md.js',
   'src/deep-scan/output-files.js',
@@ -151,6 +153,9 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
 // ——— ChatGPT and Gemini (optional: only after you allow them on Mochi's options page) ———
 importScripts('site-access.js', 'debugger-proxy.js');
 Mochi.siteAccess.install(FILES);
+
+// ——— Deep Scan: the multi-page/-site "scan project" store (extension-origin IndexedDB) ———
+importScripts('deep-scan/project-bg.js');
 
 // ——— Image Scan: the right-click menu, screenshots, and the offscreen worker page ———
 Mochi.imageScanFiles = FILES;
