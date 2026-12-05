@@ -224,7 +224,7 @@ Click Mochi → **Deep scan (rebuild spec)** → **Start deep scan**. Mochi work
 
 **Honest limits.** A scan sees the front end only: no backend logic or data, nothing behind a login, only the A/B variant you see, nothing that needs real typing or dragging. The inside of canvases/WebGL, videos, iframes and third-party widgets can't be read (they're marked *approximate* with a suggestion), JavaScript motion is described from samples, and very large pages are analysed up to 5000 elements. The spec says all of this in its own "Not captured" section.
 
-**Use it responsibly.** Rebuild for learning, prototyping and your own projects. Respect other sites' trademarks, content and font licences: the placeholders are there so a rebuild doesn't copy someone else's brand.
+**Use it responsibly.** Rebuild for learning, prototyping and your own projects. Respect other sites' trademarks, content and font licences: the placeholders are there so a rebuild doesn't copy someone else's brand. Copying a *distinctive* design 1:1 can be a trademark / trade-dress problem even without the name or images — use a scan as a starting point for original work, not to clone a brand. Full guidance: **[Acceptable Use & Legal](docs/acceptable-use.md)**.
 
 ## A tidier Tools menu, and recorded reveals (v1.41)
 
