@@ -84,13 +84,31 @@
   }
   D.projectSection = projectSection;
 
+  const WISHES_KEY = 'mochi.deepWishes';
+  /** A box where you tell the AI what YOU want for the rebuild (stack, changes, brand) — it goes into PROMPT.md and is remembered for next time. */
+  function wishesSection(scan, saved) {
+    const { h } = Mochi.ui, t = Mochi.t;
+    const area = h('textarea', { class: 'deep-wishes', rows: '3', placeholder: t('deep.wishesHint'), spellcheck: 'false', style: { width: '100%', boxSizing: 'border-box', resize: 'vertical', font: 'inherit' } });
+    area.value = saved || '';
+    area.oninput = () => { scan.userNotes = area.value; Mochi.store.set(WISHES_KEY, area.value).catch(() => {}); };
+    return h('section', { class: 'deep-sec', 'data-sec': 'wishes' },
+      h('h4', { text: t('deep.h.wishes') }),
+      h('p', { class: 'note', text: t('deep.wishesNote') }),
+      area);
+  }
+  D.WISHES_KEY = WISHES_KEY;
+
   D.finish = async (scan, ctx) => {
     const { h } = Mochi.ui;
     const t = Mochi.t;
     try { await toPocket(scan); } catch (_) { /* the pocket is a bonus */ }
+    let saved = '';
+    try { saved = (await Mochi.store.get(WISHES_KEY, '')) || ''; } catch (_) { /* no store, no profile */ }
+    scan.userNotes = saved; // the remembered profile applies even if you don't touch the box
     const sections = D.views.map(v => { try { return v(scan, h, t); } catch (_) { return null; } }).filter(Boolean);
     const body = h('div', { class: 'deep deep-results' },
       h('p', { text: t('deep.doneText', { s: Math.round((scan.spec.source.ms || 0) / 1000), shots: scan.shots.length }) }),
+      wishesSection(scan, saved),
       projectSection(scan, ctx),
       ...sections);
     const footer = h('div', { class: 'row' },
@@ -110,6 +128,8 @@
     const bytes = Mochi.zip.build(await D.files(scan));
     return { name: D.zipName(scan), base64: toB64(bytes) };
   };
+  // Test hook: set the user's wishes on the last scan (so PROMPT.md includes them).
+  Mochi.debugHooks.deepSetNotes = text => { if (D.last) D.last.userNotes = text; return !!D.last; };
   // Multi-page project test hooks.
   Mochi.debugHooks.deepProjectAdd = async () => (D.last ? D.project.add(D.last) : null);
   Mochi.debugHooks.deepProjectCount = async () => D.project.count();

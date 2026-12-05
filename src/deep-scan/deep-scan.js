@@ -124,15 +124,27 @@
       // ——— the panel: explain → (permission) → progress → results ———
       function intro() {
         const own = h('input', { type: 'checkbox', id: 'deep-own' });
+        // Own-site bundles the real source + fonts, so it needs a positive confirmation (you own it / have permission).
+        const ownConfirm = h('input', { type: 'checkbox', id: 'deep-own-confirm' });
+        const confirmRow = h('label', { class: 'deep-own deep-own-confirm', style: { display: 'none' } }, ownConfirm, h('span', { text: t('deep.ownConfirm') }));
+        const hint = h('p', { class: 'note deep-hint', style: { display: 'none' }, text: t('deep.ownConfirmHint') });
+        own.onchange = () => { confirmRow.style.display = own.checked ? '' : 'none'; if (!own.checked) { ownConfirm.checked = false; hint.style.display = 'none'; } };
+        ownConfirm.onchange = () => { if (ownConfirm.checked) hint.style.display = 'none'; };
         const body = h('div', { class: 'deep' },
           h('p', { text: t('deep.what') }),
           h('ul', { class: 'deep-list' }, ...['deep.capture1', 'deep.capture2', 'deep.capture3'].map(k => h('li', { text: t(k) }))),
           h('p', { class: 'deep-why', text: t('deep.whyBar') }),
           h('p', { class: 'note', text: t('deep.local') }),
           h('label', { class: 'deep-own' }, own, h('span', { text: t('deep.ownSite') })),
-          h('p', { class: 'note', text: t('deep.placeholders') }));
+          confirmRow,
+          h('p', { class: 'note', text: t('deep.placeholders') }),
+          h('p', { class: 'note deep-responsible', text: t('deep.notClone') }),
+          hint);
         const footer = h('div', { class: 'row' },
-          h('button', { class: 'px-btn primary', type: 'button', 'data-act': 'deep-start', onclick: () => start({ ownSite: own.checked }) }, t('deep.start')),
+          h('button', {
+            class: 'px-btn primary', type: 'button', 'data-act': 'deep-start',
+            onclick: () => { if (own.checked && !ownConfirm.checked) { hint.style.display = ''; return; } start({ ownSite: own.checked }); },
+          }, t('deep.start')),
           h('button', { class: 'px-btn', type: 'button', 'data-act': 'deep-cancel', onclick: () => panel.close() }, t('deep.notNow')));
         panel.open(t('deep.title'), location.hostname || t('deep.thisPage'), body, footer);
         panel.view = 'deep-intro';
