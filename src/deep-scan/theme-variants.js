@@ -49,7 +49,15 @@
       const lumShift = Math.abs(light.backgroundLum - dark.backgroundLum);
       responds = mediaDark || lumShift > 0.1 || light.background !== dark.background && lumShift > 0.04;
       if (responds) {
-        try { shot = (await Mochi.deepShots.capture(scan, { name: 'theme/dark.png', full: true, meta: { theme: 'dark' } }))?.name || null; } catch (_) { /* screenshot is best-effort */ }
+        // A dark-theme *reference*, not a full mirror: cap the height so a very tall page can't blow up memory (the zip was crashing the tab).
+        try {
+          scrollTo({ top: 0, behavior: 'instant' });
+          await scan.sleep(150);
+          const CAP = 3000;
+          const w = Math.min(document.documentElement.scrollWidth || innerWidth, 2000);
+          const hgt = Math.min(document.documentElement.scrollHeight || innerHeight, CAP);
+          shot = (await Mochi.deepShots.capture(scan, { name: 'theme/dark.png', clip: { x: 0, y: 0, width: w, height: hgt }, meta: { theme: 'dark', capped: hgt === CAP } }))?.name || null;
+        } catch (_) { /* screenshot is best-effort */ }
       }
     } finally {
       // Back to the page's real theme for every later phase (responsive, screenshots…).

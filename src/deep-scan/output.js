@@ -26,15 +26,15 @@
   };
 
   D.download = async (scan, ctx) => {
-    const bytes = Mochi.zip.build(await D.files(scan));
+    const blob = Mochi.zip.blob(await D.files(scan));
     const name = D.zipName(scan);
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+    const url = URL.createObjectURL(blob);
     const a = Mochi.ui.h('a', { href: url, download: name, style: { display: 'none' } });
     ctx.companion.shadow.append(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
     ctx.actions?.downloaded?.(name);
-    return { name, bytes: bytes.length };
+    return { name, bytes: blob.size };
   };
 
   /** The pocket keeps the short version (the screenshots are too big for browser storage: the zip is the download). */
@@ -58,9 +58,8 @@
   D.combineDownload = async ctx => {
     const entries = await D.project.list();
     if (!entries.length) return null;
-    const bytes = Mochi.zip.build(D.combine(entries));
     const name = D.combineName(entries);
-    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+    const url = URL.createObjectURL(Mochi.zip.blob(D.combine(entries)));
     const a = Mochi.ui.h('a', { href: url, download: name, style: { display: 'none' } });
     ctx.companion.shadow.append(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);

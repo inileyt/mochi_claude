@@ -182,21 +182,38 @@
   const prevPrompt = Mochi.promptFor;
   Mochi.promptFor = entry => (entry?.kind === 'deep' ? entry.paste : prevPrompt(entry));
 
-  // ——— screenshot placeholders: paint texts and pictures over (unless own site) ———
-  async function redact(shot) {
+  // ——— screenshot placeholders (unless own site): one canvas pass per shot ———
+  // Cover the real glyphs with the colour behind them, grey-box the pictures, then
+  // lay a soft bar over the text so the layout still reads. One decode, one encode,
+  // and the decoded bitmap is freed before the rest — a full-page shot of a tall
+  // page is big, and doing it twice used to crash the tab.
+  async function redactSolid(shot) {
     if (!shot.redact || typeof OffscreenCanvas === 'undefined') return shot.data;
+    let bmp = null;
     try {
-      const bmp = await createImageBitmap(new Blob([shot.data], { type: 'image/png' }));
-      const cv = new OffscreenCanvas(bmp.width, bmp.height);
-      const g = cv.getContext('2d');
+      bmp = await createImageBitmap(new Blob([shot.data], { type: 'image/png' }));
+      const W = bmp.width, H = bmp.height;
+      const cv = new OffscreenCanvas(W, H);
+      const g = cv.getContext('2d', { willReadFrequently: true });
       g.drawImage(bmp, 0, 0);
-      const sx = bmp.width / shot.clip.width, sy = bmp.height / shot.clip.height;
+      bmp.close(); bmp = null; // free the decoded copy before the fills + re-encode
+      const sx = W / shot.clip.width, sy = H / shot.clip.height;
+      // 1. Cover the glyphs with the background just left of them.
+      for (const tb of shot.redact.texts) {
+        const x = Math.round(tb.x * sx), y = Math.round(tb.y * sy), w = Math.max(1, Math.round(tb.w * sx)), h = Math.max(1, Math.round(tb.h * sy));
+        if (x >= W || y >= H || x + w <= 0 || y + h <= 0) continue;
+        const px = g.getImageData(Math.max(0, Math.min(W - 1, x - 2)), Math.max(0, Math.min(H - 1, y + Math.floor(h / 2))), 1, 1).data;
+        g.fillStyle = `rgb(${px[0]}, ${px[1]}, ${px[2]})`;
+        g.fillRect(x - 1, y, w + 2, h);
+      }
+      // 2. Grey boxes (with a cross) where the pictures were.
       for (const im of shot.redact.images) {
         const x = im.x * sx, y = im.y * sy, w = im.w * sx, h = im.h * sy;
         g.fillStyle = im.kind === 'icon' ? '#b9bcc4' : '#d5d8de';
         g.fillRect(x, y, w, h);
         if (im.kind !== 'icon' && w > 24 && h > 24) { g.strokeStyle = '#b4b8c1'; g.lineWidth = Math.max(1, Math.min(w, h) / 120); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y + h); g.moveTo(x + w, y); g.lineTo(x, y + h); g.stroke(); }
       }
+      // 3. A soft bar over the text, in its own colour, so the layout still reads.
       for (const tb of shot.redact.texts) {
         const x = tb.x * sx, y = tb.y * sy, w = tb.w * sx, h = tb.h * sy;
         g.fillStyle = tb.color || '#888';
@@ -205,30 +222,9 @@
         g.fillRect(x, y + (h - bar) / 2, w, bar);
         g.globalAlpha = 1;
       }
-      // Paint the bars over the real glyphs: first clear the glyph area with the colour just above it.
-      const blob = await cv.convertToBlob({ type: 'image/png' });
-      return new Uint8Array(await blob.arrayBuffer());
-    } catch (_) { return shot.data; }
-  }
-  /** The text is still readable under a 28% bar: cover it first with the background behind it. */
-  async function redactSolid(shot) {
-    if (!shot.redact || typeof OffscreenCanvas === 'undefined') return shot.data;
-    try {
-      const bmp = await createImageBitmap(new Blob([shot.data], { type: 'image/png' }));
-      const cv = new OffscreenCanvas(bmp.width, bmp.height);
-      const g = cv.getContext('2d', { willReadFrequently: true });
-      g.drawImage(bmp, 0, 0);
-      const sx = bmp.width / shot.clip.width, sy = bmp.height / shot.clip.height;
-      for (const tb of shot.redact.texts) {
-        const x = Math.round(tb.x * sx), y = Math.round(tb.y * sy), w = Math.max(1, Math.round(tb.w * sx)), h = Math.max(1, Math.round(tb.h * sy));
-        if (x >= bmp.width || y >= bmp.height || x + w <= 0 || y + h <= 0) continue;
-        const px = g.getImageData(Math.max(0, Math.min(bmp.width - 1, x - 2)), Math.max(0, Math.min(bmp.height - 1, y + Math.floor(h / 2))), 1, 1).data; // the background just left of the text
-        g.fillStyle = `rgb(${px[0]}, ${px[1]}, ${px[2]})`;
-        g.fillRect(x - 1, y, w + 2, h);
-      }
       const base = await cv.convertToBlob({ type: 'image/png' });
-      return redact({ ...shot, data: new Uint8Array(await base.arrayBuffer()) });
-    } catch (_) { return shot.data; }
+      return new Uint8Array(await base.arrayBuffer());
+    } catch (_) { return shot.data; } finally { try { bmp?.close(); } catch (_) { /* already closed */ } }
   }
 
   D.writers.push(scan => [

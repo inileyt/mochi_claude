@@ -38,5 +38,13 @@ if (unzip) {
   ok(fs.readFileSync(path.join(dir, 'out', 'screenshots', 'full-1440.png')).equals(Buffer.from(png)), 'unzip extracts the same bytes');
   fs.rmSync(dir, { recursive: true, force: true });
 }
-if (fails) process.exit(1);
-console.log(`ok   zip writer${unzip ? ' (checked with unzip)' : ''}`);
+(async () => {
+  // blob() must produce exactly the same archive as build() (just without the big extra copy).
+  const blob = Z.blob(files, { date: new Date(2026, 10, 22, 13, 45, 10) });
+  ok(typeof Blob !== 'undefined' && blob instanceof Blob && blob.type === 'application/zip', 'blob() returns a zip Blob');
+  const fromBlob = new Uint8Array(await blob.arrayBuffer());
+  ok(fromBlob.length === bytes.length && fromBlob.every((b, i) => b === bytes[i]), 'blob() bytes equal build() bytes');
+
+  if (fails) process.exit(1);
+  console.log(`ok   zip writer${unzip ? ' (checked with unzip)' : ''}`);
+})();
