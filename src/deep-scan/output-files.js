@@ -125,6 +125,8 @@
         ...(s.textFx.colorAnimations || []).map(c => `\`${c.target}\` ${c.property} animates`),
       ].join('; ')}. Animate the counters to their end values when they scroll into view, type the text out, and animate the colours/gradients.`] : []),
       `- **Reduced motion:** ${s.motion?.reducedMotion?.handled ? 'the site turns motion off under `prefers-reduced-motion: reduce` — keep those rules.' : 'add `prefers-reduced-motion: reduce` rules that turn off loops, parallax and reveals.'}`,
+      ...(s.themeVariants?.dark?.responds ? [`- **Dark theme (measured):** the page has one — recreate it under \`@media (prefers-color-scheme: dark)\` (background \`${s.themeVariants.dark.background}\`, text \`${s.themeVariants.dark.text}\`; full palette and a dark screenshot are in SPEC.md → "Theme").`] : []),
+      ...(s.a11y ? [`- **Accessibility:** match SPEC.md → "Accessibility & semantics" — the heading outline, landmark elements (\`<main>\`, \`<nav>\`…), \`alt\` text, accessible names on icon buttons, \`lang\` on \`<html>\`${s.a11y.issues?.length ? `, and fix the ${s.a11y.issues.length} issue${s.a11y.issues.length === 1 ? '' : 's'} it lists (including text contrast)` : ''}.`] : []),
       ...(s.sourceFiles ? [`- **From the source${s.sourceFiles.available ? ' (`source.css`)' : ''}:** ${s.sourceFiles.keyframes?.defined || 0} \`@keyframes\` are defined${(s.sourceFiles.keyframes?.unused || []).length ? ` — **${s.sourceFiles.keyframes.unused.length} were not playing during the scan** (${s.sourceFiles.keyframes.unused.slice(0, 6).join(', ')}${s.sourceFiles.keyframes.unused.length > 6 ? '…' : ''}); find where they are attached and keep them` : ''}. ${(s.sourceFiles.scripts || []).length} script${(s.sourceFiles.scripts || []).length === 1 ? '' : 's'} drive behaviour the rendered DOM can't show${s.sourceFiles.available ? ' — read them (and `source.html`) for interactions, carousels and scroll logic' : ' — rebuild those interactions, carousels and scroll effects yourself'}.`] : []), '',
       '## 4. Make it responsive', '',
       `Breakpoints: ${bp.length ? bp.map(b => `\`${b.kind}-width: ${b.px}px\``).join(', ') : 'none found — keep the layout fluid'}. Check the page at **1440, 1024, 768 and 390 px** and make the changes listed in SPEC.md → "Responsive behaviour" (columns, the burger menu, hidden elements, heading sizes).`, '',
@@ -151,6 +153,8 @@
       '- At **1024, 768 and 390px** every change listed in SPEC.md happens (and nothing else breaks).',
       `- All ${states.length} hover/focus states and all ${clicks.length} click behaviours in SPEC.md work, including how each thing closes.`,
       '- **Every** animation, scroll reveal and the hero\'s motion from the spec is present and visibly playing (a static rebuild fails this); animations use the listed names, durations, delays and easings; the scroll timeline behaves as described; reduced motion is respected.',
+      ...(s.themeVariants?.dark?.responds ? ['- The dark theme works under `prefers-color-scheme: dark` and matches the dark screenshot.'] : []),
+      ...(s.a11y ? [`- Semantics kept: one \`<main>\`, a sensible heading outline, \`alt\` on images, names on icon controls, \`lang\` set${s.a11y.contrast?.failAA ? ', and text contrast meets WCAG AA' : ''}.`] : []),
       ...(own ? [] : ['- No original branding, photos or copy appear anywhere.']),
       ...((s.approximations || []).length ? [`- The approximate parts (${s.approximations.map(a => a.what).join(', ')}) have a reasonable stand-in.`] : []),
       '',
@@ -178,21 +182,38 @@
   const prevPrompt = Mochi.promptFor;
   Mochi.promptFor = entry => (entry?.kind === 'deep' ? entry.paste : prevPrompt(entry));
 
-  // ——— screenshot placeholders: paint texts and pictures over (unless own site) ———
-  async function redact(shot) {
+  // ——— screenshot placeholders (unless own site): one canvas pass per shot ———
+  // Cover the real glyphs with the colour behind them, grey-box the pictures, then
+  // lay a soft bar over the text so the layout still reads. One decode, one encode,
+  // and the decoded bitmap is freed before the rest — a full-page shot of a tall
+  // page is big, and doing it twice used to crash the tab.
+  async function redactSolid(shot) {
     if (!shot.redact || typeof OffscreenCanvas === 'undefined') return shot.data;
+    let bmp = null;
     try {
-      const bmp = await createImageBitmap(new Blob([shot.data], { type: 'image/png' }));
-      const cv = new OffscreenCanvas(bmp.width, bmp.height);
-      const g = cv.getContext('2d');
+      bmp = await createImageBitmap(new Blob([shot.data], { type: 'image/png' }));
+      const W = bmp.width, H = bmp.height;
+      const cv = new OffscreenCanvas(W, H);
+      const g = cv.getContext('2d', { willReadFrequently: true });
       g.drawImage(bmp, 0, 0);
-      const sx = bmp.width / shot.clip.width, sy = bmp.height / shot.clip.height;
+      bmp.close(); bmp = null; // free the decoded copy before the fills + re-encode
+      const sx = W / shot.clip.width, sy = H / shot.clip.height;
+      // 1. Cover the glyphs with the background just left of them.
+      for (const tb of shot.redact.texts) {
+        const x = Math.round(tb.x * sx), y = Math.round(tb.y * sy), w = Math.max(1, Math.round(tb.w * sx)), h = Math.max(1, Math.round(tb.h * sy));
+        if (x >= W || y >= H || x + w <= 0 || y + h <= 0) continue;
+        const px = g.getImageData(Math.max(0, Math.min(W - 1, x - 2)), Math.max(0, Math.min(H - 1, y + Math.floor(h / 2))), 1, 1).data;
+        g.fillStyle = `rgb(${px[0]}, ${px[1]}, ${px[2]})`;
+        g.fillRect(x - 1, y, w + 2, h);
+      }
+      // 2. Grey boxes (with a cross) where the pictures were.
       for (const im of shot.redact.images) {
         const x = im.x * sx, y = im.y * sy, w = im.w * sx, h = im.h * sy;
         g.fillStyle = im.kind === 'icon' ? '#b9bcc4' : '#d5d8de';
         g.fillRect(x, y, w, h);
         if (im.kind !== 'icon' && w > 24 && h > 24) { g.strokeStyle = '#b4b8c1'; g.lineWidth = Math.max(1, Math.min(w, h) / 120); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y + h); g.moveTo(x + w, y); g.lineTo(x, y + h); g.stroke(); }
       }
+      // 3. A soft bar over the text, in its own colour, so the layout still reads.
       for (const tb of shot.redact.texts) {
         const x = tb.x * sx, y = tb.y * sy, w = tb.w * sx, h = tb.h * sy;
         g.fillStyle = tb.color || '#888';
@@ -201,30 +222,9 @@
         g.fillRect(x, y + (h - bar) / 2, w, bar);
         g.globalAlpha = 1;
       }
-      // Paint the bars over the real glyphs: first clear the glyph area with the colour just above it.
-      const blob = await cv.convertToBlob({ type: 'image/png' });
-      return new Uint8Array(await blob.arrayBuffer());
-    } catch (_) { return shot.data; }
-  }
-  /** The text is still readable under a 28% bar: cover it first with the background behind it. */
-  async function redactSolid(shot) {
-    if (!shot.redact || typeof OffscreenCanvas === 'undefined') return shot.data;
-    try {
-      const bmp = await createImageBitmap(new Blob([shot.data], { type: 'image/png' }));
-      const cv = new OffscreenCanvas(bmp.width, bmp.height);
-      const g = cv.getContext('2d', { willReadFrequently: true });
-      g.drawImage(bmp, 0, 0);
-      const sx = bmp.width / shot.clip.width, sy = bmp.height / shot.clip.height;
-      for (const tb of shot.redact.texts) {
-        const x = Math.round(tb.x * sx), y = Math.round(tb.y * sy), w = Math.max(1, Math.round(tb.w * sx)), h = Math.max(1, Math.round(tb.h * sy));
-        if (x >= bmp.width || y >= bmp.height || x + w <= 0 || y + h <= 0) continue;
-        const px = g.getImageData(Math.max(0, Math.min(bmp.width - 1, x - 2)), Math.max(0, Math.min(bmp.height - 1, y + Math.floor(h / 2))), 1, 1).data; // the background just left of the text
-        g.fillStyle = `rgb(${px[0]}, ${px[1]}, ${px[2]})`;
-        g.fillRect(x - 1, y, w + 2, h);
-      }
       const base = await cv.convertToBlob({ type: 'image/png' });
-      return redact({ ...shot, data: new Uint8Array(await base.arrayBuffer()) });
-    } catch (_) { return shot.data; }
+      return new Uint8Array(await base.arrayBuffer());
+    } catch (_) { return shot.data; } finally { try { bmp?.close(); } catch (_) { /* already closed */ } }
   }
 
   D.writers.push(scan => [

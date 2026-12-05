@@ -5,6 +5,10 @@
  *
  *   const bytes = Mochi.zip.build([{ name: 'PROMPT.md', data: 'text or Uint8Array' }, …])
  *   new Blob([bytes], { type: 'application/zip' })
+ *
+ * For big outputs (lots of screenshots) use Mochi.zip.blob(files) instead: it
+ * hands the Blob the pieces one by one, so it never allocates a second copy of
+ * the whole archive the way build() does (that extra copy can crash the tab).
  */
 (() => {
   const Mochi = (globalThis.Mochi = globalThis.Mochi || {});
@@ -33,8 +37,8 @@
     };
   }
 
-  /** files: [{ name, data: string | Uint8Array | ArrayBuffer }] → Uint8Array (a .zip). */
-  function build(files, { date = new Date() } = {}) {
+  /** files → the archive as an array of byte chunks, in order (no single big allocation). */
+  function chunks(files, { date = new Date() } = {}) {
     const { time, date: day } = dosTime(date);
     const parts = [];
     const central = [];
@@ -84,11 +88,21 @@
     end.setUint16(10, seen.size, true);
     end.setUint32(12, centralSize, true);
     end.setUint32(16, offset, true);
-    const all = [...parts, ...central, new Uint8Array(end.buffer)];
+    return [...parts, ...central, new Uint8Array(end.buffer)];
+  }
+
+  /** files → Uint8Array (a .zip). Allocates the whole archive once more; for large outputs prefer blob(). */
+  function build(files, opts) {
+    const all = chunks(files, opts);
     const out = new Uint8Array(all.reduce((n, b) => n + b.length, 0));
     let at = 0;
     for (const b of all) { out.set(b, at); at += b.length; }
     return out;
+  }
+
+  /** files → Blob. The Blob is assembled from the chunks directly, so the archive is never held twice in JS memory. */
+  function blob(files, { type = 'application/zip', ...opts } = {}) {
+    return new Blob(chunks(files, opts), { type });
   }
 
   /** Reads a STORE zip back (tests, and checking our own output): → [{ name, data }]. */
@@ -112,6 +126,6 @@
     return out;
   }
 
-  Mochi.zip = { build, read, crc32 };
+  Mochi.zip = { build, blob, chunks, read, crc32 };
   if (typeof module !== 'undefined') module.exports = Mochi.zip;
 })();

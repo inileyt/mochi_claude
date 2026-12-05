@@ -771,6 +771,34 @@ groups.deepscan = async () => {
       await p.close();
       return (lib.detected || []).map(l => l.name + (l.version ? ` ${l.version}` : '')).join(', ');
     });
+    await check('deep: theme variants — emulates prefers-color-scheme: dark, reads the dark palette, takes a dark screenshot', async () => {
+      const p = await mochiOn(ctx, `${BASE}/test/deep-scan/theme.html`);
+      const r = await hook(p, 'deepScan', { only: ['structure', 'theme'] }, 40000);
+      assert(r?.ok, JSON.stringify(r));
+      const tv = r.spec.themeVariants;
+      assert(tv && tv.dark.responds, 'dark theme detected: ' + JSON.stringify(tv));
+      assert(/media query/i.test(tv.dark.via.join(' ')), 'via names the media query: ' + JSON.stringify(tv.dark.via));
+      assert(/^#0e0f1a$/i.test(tv.dark.background), 'dark background measured: ' + tv.dark.background);
+      assert(tv.light.background && tv.light.background !== tv.dark.background, 'light differs from dark');
+      assert(tv.dark.screenshot === 'screenshots/theme/dark.png' && r.shots.includes('theme/dark.png'), 'dark screenshot: ' + JSON.stringify([tv.dark.screenshot, r.shots]));
+      await p.close();
+      return `dark ${tv.dark.background}/${tv.dark.text}, light ${tv.light.background}`;
+    });
+    await check('deep: accessibility — heading outline, landmarks, alt, unnamed controls, contrast failures, lang', async () => {
+      const p = await mochiOn(ctx, `${BASE}/test/deep-scan/a11y.html`);
+      const r = await hook(p, 'deepScan', { only: ['structure', 'a11y'] }, 40000);
+      assert(r?.ok, JSON.stringify(r));
+      const a = r.spec.a11y;
+      assert(a.document.lang === null, 'missing lang caught: ' + JSON.stringify(a.document));
+      assert(a.headings.h1Count === 1 && a.headings.skippedLevel, 'skipped heading level: ' + JSON.stringify(a.headings));
+      assert(a.landmarks.mainCount === 1 && a.landmarks.hasNav, 'main + nav landmarks: ' + JSON.stringify(a.landmarks));
+      assert(a.images.total >= 2 && a.images.missingAlt === 1 && a.images.withAlt === 1, 'alt coverage: ' + JSON.stringify(a.images));
+      assert(a.controls.unnamed.some(u => u.tag === 'button') && a.controls.skipLink && a.controls.positiveTabindex.length === 1, 'unnamed control + skip link + positive tabindex: ' + JSON.stringify(a.controls));
+      assert(a.contrast.failAA >= 1 && a.contrast.worst[0].ratio < 4.5, 'contrast failure found: ' + JSON.stringify(a.contrast.worst[0]));
+      assert(a.issues.length >= 4, 'issues listed: ' + JSON.stringify(a.issues));
+      await p.close();
+      return `${a.issues.length} issues, contrast ${a.contrast.failAA}/${a.contrast.checked}`;
+    });
     await check('deep: closing the tab during a scan detaches the debugger', async () => {
       const p = await mochiOn(ctx, `${BASE}/tests/fixtures/plain.html?close`);
       const r = await hook(p, 'cdpProbe', { stayAttached: true });

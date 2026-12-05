@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Theme variants fixture</title>
+<style>
+  :root { --bg: #ffffff; --fg: #16161d; --card: #f4f4f8; --accent: #5b4cf0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e0f1a; --fg: #e8e8f0; --card: #1b1c2b; --accent: #9b8cff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+  header, main, footer { padding: 32px 48px; }
+  header { background: var(--card); }
+  .hero { padding: 64px 48px; background: var(--bg); }
+  h1 { font-size: 48px; line-height: 56px; margin: 0 0 16px; }
+  h2 { font-size: 28px; line-height: 36px; }
+  .card { background: var(--card); color: var(--fg); padding: 24px; border-radius: 12px; margin: 16px 0; }
+  .btn { background: var(--accent); color: #fff; border: 0; padding: 12px 24px; border-radius: 10px; font: inherit; }
+  footer { background: var(--card); }
+</style>
+</head>
+<body>
+  <header><strong>BrandMark</strong> · <a href="#a">Home</a> <a href="#b">Pricing</a></header>
+  <section class="hero">
+    <h1>A page with a real dark theme</h1>
+    <p>The background and text colours flip under <code>prefers-color-scheme: dark</code>.</p>
+    <button class="btn" type="button">Get started</button>
+  </section>
+  <main>
+    <h2>Features</h2>
+    <div class="card"><h3>One</h3><p>Some descriptive text for the first feature of this product.</p></div>
+    <div class="card"><h3>Two</h3><p>Some descriptive text for the second feature of this product.</p></div>
+    <div class="card"><h3>Three</h3><p>Some descriptive text for the third feature of this product.</p></div>
+  </main>
+  <footer><small>© Example</small></footer>
+</body>
+</html>
