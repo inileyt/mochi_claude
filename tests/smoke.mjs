@@ -1165,6 +1165,22 @@ groups.deepscan = async () => {
       await p.close();
       return `${Object.keys(files).length} files, SPEC.md ${Math.round(md.length / 1024)} KB, ${spec.source.ms} ms`;
     });
+    await check('deep: the scanner\'s own wishes go to the top of PROMPT.md (priority) and into the paste', async () => {
+      const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?full`);
+      const r = await hook(p, 'deepScan', {}, 240000);
+      assert(r?.ok, JSON.stringify(r?.partial));
+      const wish = 'Use Svelte, not React. Make the hero say "Hello world". Brand colour #ef8140.';
+      assert(await hook(p, 'deepSetNotes', wish, 10000), 'deepSetNotes found no last scan');
+      const z = await hook(p, 'deepZip', true, 60000);
+      const files = unzipStore(Buffer.from(z.base64, 'base64'));
+      const prompt = files['PROMPT.md']?.toString('utf8') || '';
+      assert(/## ★ What the person who scanned this wants/.test(prompt), 'PROMPT.md has no priority wishes section');
+      assert(prompt.includes('> ' + wish) && /take priority/.test(prompt), 'the wish text is not quoted as priority');
+      // The wishes land ABOVE the build steps, so the AI reads them first.
+      assert(prompt.indexOf('What the person who scanned this wants') < prompt.indexOf('## 1. Pick the stack'), 'wishes must come before the build steps');
+      await p.close();
+      return `wishes in PROMPT.md (${prompt.length} B)`;
+    });
     await check('deep: "my own site" keeps the original text and pictures (and resets for the next scan)', async () => {
       const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?own`);
       const r = await hook(p, 'deepScan', { ownSite: true, only: ['structure', 'content', 'media', 'shots', 'sheets', 'source'] }, 150000);

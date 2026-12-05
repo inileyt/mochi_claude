@@ -95,6 +95,11 @@
         ? '**Responsible use.** This is the owner\'s own site, so the original content may be used — but still respect each font\'s licence (see the token notes).'
         : "**Responsible use.** This spec describes someone else's page. Build *original* work from it: use placeholder branding, never reproduce their logos, brand names, photos, copy or source code, and don't make a 1:1 clone of a distinctive design — that can be a trademark / trade-dress problem even without the name or images.", '',
       "**Nothing in this spec is optional. The motion is part of the design, not decoration: recreate EVERY animation, scroll reveal, hover transition and the hero's own entrance/looping motion. Do NOT ship a static version. If something is marked approximate, make your best faithful recreation of it — never drop it. A rebuild that leaves the page still is incomplete.**", '',
+      ...(scan.userNotes && scan.userNotes.trim() ? [
+        '## ★ What the person who scanned this wants — read first', '',
+        'These instructions come from the person who ran the scan. **They take priority: where they conflict with anything below, follow these.**', '',
+        ...scan.userNotes.trim().split('\n').map(l => `> ${l}`), '',
+      ] : []),
       `**This page at a glance:** ${regions.length} regions, ${(s.structure?.components || []).length} repeated components, ${(s.media?.images || []).length} images and ${(s.media?.videos || []).length} videos, ${(s.motion?.animations || []).length} CSS animations + ${(s.motion?.js || []).length} JavaScript motions, ${(s.scroll?.timeline || []).length} scroll effects, ${states.length} components with states. Account for every one of them — tick each off against SPEC.md as you go.`, '',
       '## How to work', '',
       "1. **Read `SPEC.md` fully and skim `spec.json` first.** The numbers there are exact — use them, don't eyeball sizes from the screenshots.",
@@ -178,6 +183,7 @@
       s.responsive?.breakpoints?.length ? `Breakpoints: ${s.responsive.breakpoints.map(b => `${b.kind}-width ${b.px}px`).join(', ')}` : '',
       `Behaviour: ${(s.states?.interactive || []).length} components with states, ${(s.states?.clicks || []).filter(c => c.opens?.length).length} click behaviours, ${(s.motion?.animations || []).length} animations, ${(s.scroll?.timeline || []).length} scroll effects.`,
       s.source.ownSite ? '' : 'Use placeholder branding and content (no original logos, names, photos or copy).',
+      scan.userNotes && scan.userNotes.trim() ? `\nWhat I want (priority): ${scan.userNotes.trim()}` : '',
       '',
       'Please rebuild this page from the attached spec (semantic HTML + CSS + vanilla JS unless I say otherwise), section by section, then check it against the screenshots at 1440, 1024, 768 and 390 px.',
     ].filter(x => x !== '').join('\n');
