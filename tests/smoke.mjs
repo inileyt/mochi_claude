@@ -1181,6 +1181,33 @@ groups.deepscan = async () => {
       await p.close();
       return `wishes in PROMPT.md (${prompt.length} B)`;
     });
+    await check('deep: Design Watch — a re-scan of an unchanged page reports no changes, and the diff detects facts', async () => {
+      // A static fixture (no animation), so two scans snapshot identically — Design Watch stays quiet.
+      const url = `${BASE}/test/deep-scan/a11y.html?watch=1`;
+      let p = await mochiOn(ctx, url);
+      await hook(p, 'deepHistoryClear', true, 10000);
+      let r = await hook(p, 'deepScan', {}, 240000);
+      assert(r?.ok, 'scan 1: ' + JSON.stringify(r?.partial));
+      let rev = await hook(p, 'deepHistoryReview', true, 10000);
+      assert(rev && rev.prev === null && rev.count === 0, 'first scan should see no prior: ' + JSON.stringify(rev && { prev: rev.prev, count: rev.count }));
+      await p.close();
+      // Scan the same URL again: now there is a prior snapshot and (unchanged page) nothing changed.
+      p = await mochiOn(ctx, url);
+      r = await hook(p, 'deepScan', {}, 240000);
+      assert(r?.ok, 'scan 2');
+      rev = await hook(p, 'deepHistoryReview', true, 10000);
+      assert(rev && rev.prev && rev.diff && rev.diff.count === 0, 'a re-scan of the unchanged page should find the prior with 0 changes: ' + JSON.stringify(rev && { hasPrev: !!rev.prev, diff: rev.diff }));
+      const panel = await shadow(p, '.panel', 'html');
+      assert(panel.includes('data-sec="watch"'), 'results panel lacks the Design Watch section');
+      // The pure diff detects added/removed facts, a dark-mode flip and the a11y delta.
+      const d = await hook(p, 'deepHistoryDiff', [
+        { colors: ['#111'], fonts: ['Inter'], breakpoints: [768], sections: ['Hero'], components: ['Card'], dark: false, a11y: 3 },
+        { colors: ['#111', '#f00'], fonts: ['Georgia'], breakpoints: [768, 1024], sections: ['Hero', 'Pricing'], components: ['Card'], dark: true, a11y: 1 },
+      ], 10000);
+      assert(d && d.count >= 6 && d.dark === 'on' && d.a11y.from === 3 && d.a11y.to === 1, 'diff: ' + JSON.stringify(d));
+      await p.close();
+      return `first→none · re-scan→0 changes · diff detects ${d.count}`;
+    });
     await check('deep: "my own site" keeps the original text and pictures (and resets for the next scan)', async () => {
       const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?own`);
       const r = await hook(p, 'deepScan', { ownSite: true, only: ['structure', 'content', 'media', 'shots', 'sheets', 'source'] }, 150000);
