@@ -188,6 +188,9 @@
 
     scanDone(scan) {
       this.activity();
+      // A scan can finish while the chat left the phase on 'waiting'/'streaming'; normalise it so
+      // calmDownLater can bring Mochi back to idle. If the chat is still live, its next event re-asserts.
+      this.phase = 'reacting';
       this.c.clearFx();
       const vibe = scan?.vibe?.[0]?.label;
       this.c.setMood('happy');
@@ -197,6 +200,7 @@
     }
 
     scanFailed() {
+      this.phase = 'reacting';
       this.c.clearFx();
       this.c.play('wiggle');
       this.c.setMood('sad');
@@ -229,6 +233,7 @@
 
     pickDone(cmp) {
       this.activity();
+      this.phase = 'reacting';
       this.c.setMood('excited');
       this.c.play('hop');
       this.c.say(Mochi.t('say.pickDone', { name: cmp.name }), 2400);
@@ -236,6 +241,7 @@
     }
 
     pickCancel() {
+      this.phase = 'reacting';
       this.c.flashFace({ eyes: 'happy', mouth: 'smile' }, 800);
       this.c.say(Mochi.t('say.okay'), 1200);
       this.calmDownLater(1500);
@@ -276,6 +282,7 @@
 
     pasted(ok) {
       this.activity();
+      this.phase = 'reacting';
       if (ok) {
         this.c.setMood('happy');
         this.c.play('wave');

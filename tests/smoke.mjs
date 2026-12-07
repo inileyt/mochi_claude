@@ -411,6 +411,35 @@ groups.fallback = async () => {
       await t.close();
       return `${cheer} → ${back} → ${after.mood}`;
     });
+    await check('a scan/pick that finishes while Claude is answering still lets Mochi calm down (not stuck thinking)', async () => {
+      const t = await ctx.newPage();
+      await t.goto(`${BASE}/test/test-page.html`);
+      await until(() => t.evaluate(() => !!window.Mochi?.debug?.engine));
+      await t.waitForTimeout(600);
+      // Reproduce the interleaving: the chat leaves the phase on streaming/waiting, then a scan or pick finishes.
+      const r = await t.evaluate(() => {
+        const e = Mochi.debug.engine, c = Mochi.debug.companion, out = {};
+        e.responseProgress(document.body);          // Claude writing: phase 'streaming', face 'focused'
+        out.before = { phase: e.phase, mood: c.mood };
+        e.scanDone({ vibe: [] });                   // finishing a scan must normalise the phase…
+        out.afterScan = e.phase;
+        e.responseStart();                          // …even if the chat then thinks again (phase 'waiting')
+        e.scanFailed();
+        out.afterFail = e.phase;
+        e.responseProgress(document.body);
+        e.pickDone({ name: 'button' });
+        out.afterPick = e.phase;
+        return out;
+      });
+      assert(r.before.phase === 'streaming', 'setup: ' + JSON.stringify(r.before));
+      assert(r.afterScan === 'reacting' && r.afterFail === 'reacting' && r.afterPick === 'reacting',
+        'scan/pick completion must normalise the phase so Mochi can calm down: ' + JSON.stringify(r));
+      // Before the fix the face stuck on the chat mood until a reload; now it returns to idle.
+      const calm = await until(() => t.evaluate(() => Mochi.debug.engine.phase === 'idle' ? 'idle' : ''), 7000, 300);
+      assert(calm === 'idle', 'never returned to idle: ' + JSON.stringify(await t.evaluate(() => ({ phase: Mochi.debug.engine.phase, mood: Mochi.debug.companion.mood }))));
+      await t.close();
+      return 'streaming/waiting → scan/pick done → reacting → idle';
+    });
     await check('no console errors (fallback)', async () => { assert(!ctx.errors.length, ctx.errors.join(' | ')); return ''; });
   } finally { await ctx.close(); }
 };
