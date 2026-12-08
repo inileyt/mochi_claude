@@ -1266,6 +1266,34 @@ groups.deepscan = async () => {
   } finally { await noPerm.close(); fs.rmSync(noPerm.extDir, { recursive: true, force: true }); }
 };
 
+groups.crawl = async () => {
+  // Whole-site scan discovery runs in a real page: same-origin links from the DOM,
+  // robots/sitemap fetched (gracefully absent here), capped — and it never throws.
+  const ctx = await launch(ROOT, { name: 'crawl' });
+  try {
+    const p = await ctx.newPage();
+    await p.goto(`${BASE}/test/test-page.html`);
+    assert(await until(() => p.evaluate(() => !!window.Mochi?.debug?.companion)), 'no Mochi');
+    await check('crawl: discovery returns same-origin pages, capped, no throw', async () => {
+      await hook(p, 'crawlClear');
+      const plan = await hook(p, 'crawlPlan', true, 10000);
+      assert(plan && Array.isArray(plan.urls), 'no plan: ' + JSON.stringify(plan));
+      assert(plan.urls.length >= 1 && plan.urls.length <= 25, 'count ' + plan.urls.length);
+      assert(plan.urls.every(u => u.startsWith(plan.origin)), 'all same-origin: ' + JSON.stringify(plan.urls));
+      assert(!plan.urls.some(u => /(logout|cart|checkout|\/admin|\.pdf)/i.test(u)), 'risky url slipped in: ' + JSON.stringify(plan.urls));
+      return `found ${plan.found}, planned ${plan.urls.length}`;
+    });
+    await check('crawl: the whole-site scan menu item exists', async () => {
+      const label = await p.evaluate(() => Mochi.t('menu.crawlSite'));
+      assert(label && label !== 'menu.crawlSite', 'no label');
+      const inMenu = await p.evaluate(() => { Mochi.menuInstance.open('mochi'); const el = Mochi.debug.companion.shadow.querySelector('.menu-item[data-id="crawl-site"]'); Mochi.menuInstance.close(); return !!el; });
+      assert(inMenu, 'crawl-site not in the mochi menu');
+      return label;
+    });
+    await check('crawl: no console errors', async () => { assert(!ctx.errors.length, ctx.errors.join(' | ')); return ''; });
+  } finally { await ctx.close(); }
+};
+
 groups.sites = async () => {
   // ChatGPT and Gemini. Chrome's permission question can't be answered in a
   // headless browser, so: this copy already holds the two hosts (so scripts
