@@ -105,8 +105,6 @@
     let saved = '';
     try { saved = (await Mochi.store.get(WISHES_KEY, '')) || ''; } catch (_) { /* no store, no profile */ }
     scan.userNotes = saved; // the remembered profile applies even if you don't touch the box
-    // Design Watch: compare this scan with the last one of this page, then remember this one.
-    try { scan.history = await D.history.review(scan); await D.history.remember(scan.history.snap); } catch (_) { scan.history = null; }
     const sections = D.views.map(v => { try { return v(scan, h, t); } catch (_) { return null; } }).filter(Boolean);
     const body = h('div', { class: 'deep deep-results' },
       h('p', { text: t('deep.doneText', { s: Math.round((scan.spec.source.ms || 0) / 1000), shots: scan.shots.length }) }),

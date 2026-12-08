@@ -226,14 +226,6 @@ Click Mochi → **Deep scan (rebuild spec)** → **Start deep scan**. Mochi work
 
 **Use it responsibly.** Rebuild for learning, prototyping and your own projects. Respect other sites' trademarks, content and font licences: the placeholders are there so a rebuild doesn't copy someone else's brand. Copying a *distinctive* design 1:1 can be a trademark / trade-dress problem even without the name or images — use a scan as a starting point for original work, not to clone a brand. Full guidance: **[Acceptable Use & Legal](docs/acceptable-use.md)**.
 
-## Design Watch: what changed since last time (v1.45)
-
-After each Deep scan Mochi keeps a tiny **snapshot** of the page's design — the colour roles, CSS variables, fonts, breakpoints, section names, component names, whether it supports a dark theme and how many accessibility issues it had. **Facts only**: no copy text, no images, no brand, and it never leaves your computer (`chrome.storage.local`, not synced).
-
-Scan the same page again and the results panel shows a **Design Watch** line: *"N design changes since <last scan>"* with exactly what moved — colours added/removed, new breakpoints, sections that appeared or went, a dark-mode flip, the accessibility count going up or down. Handy for keeping an eye on your own site over time, or on a reference you're learning from. **Forget this page's history** clears it for that page. (A scan is a moment in time, so a value caught mid-animation can occasionally show as a tiny change even when nothing really moved.)
-
-(This is pure observation of public facts and stays local, so it adds no new permission and no legal exposure — it's one of the "green" additions from Mochi's [Acceptable Use](docs/acceptable-use.md) thinking.)
-
 ## A tidier Tools menu, and recorded reveals (v1.41)
 
 With all the new scanners the menu had grown long, so a few things merged: **Deep scan** is now the single whole-page scan (the old "Scan this UI" is gone), **Scan animation** folded into **Scan the hero** (pick a single element there for just its animation; pick a section for the hero scan), and the **In this chat** group dropped three duplicate shortcuts. Scanners went from seven to five.
