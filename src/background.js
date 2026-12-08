@@ -102,6 +102,7 @@ const FILES = [
   'src/deep-scan/output-files.js',
   'src/deep-scan/results-view.js',
   'src/deep-scan/history.js',
+  'src/deep-scan/crawl.js',
   'src/image-scan/colors.js',
   'src/image-scan/palette.js',
   'src/image-scan/target.js',
