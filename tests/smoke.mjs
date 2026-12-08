@@ -1831,6 +1831,27 @@ groups.tools = async () => {
       assert(s.loaded.picker && !s.loaded.notes && !s.loaded.fonts, JSON.stringify(s.loaded));
       return 'picker loaded, the others not';
     });
+    // ——— WebGL / canvas probe: a live canvas is read through the shared element (no new permission) ———
+    await check('webgl: the probe reads a live 2D canvas off the page and reports it', async () => {
+      const r = await hook(p, 'toolsOpen', { id: 'webgl' });
+      assert(r?.loaded, JSON.stringify(r));
+      const info = await p.evaluate(() => {
+        const c = document.createElement('canvas');
+        c.id = 'probe-me'; c.width = 220; c.height = 120;
+        c.style.cssText = 'width:220px;height:120px';
+        document.body.appendChild(c);
+        c.getContext('2d').fillRect(0, 0, 220, 120);
+        const one = window.Mochi.webglProbe.readCanvas(c);
+        c.remove();
+        // reportText is pure — feed it the one canvas, no page-world script injection (collect()'s job).
+        return { one, text: window.Mochi.webglProbe.reportText({ url: location.href, libs: {}, canvases: [one] }) };
+      });
+      assert(info.one.type === '2d', `type: ${info.one.type}`);
+      assert(info.one.sel === '#probe-me' && info.one.bufW === 220 && info.one.bufH === 120, JSON.stringify(info.one));
+      assert(typeof info.one.frame === 'string' && info.one.frame.startsWith('data:image/png'), 'no read-back frame for a 2D canvas');
+      assert(/#probe-me — 2D canvas, 220×120/.test(info.text), info.text.slice(0, 160));
+      return `read ${info.one.type} · ${info.one.bufW}×${info.one.bufH} · frame ${info.one.frame.length}b`;
+    });
     // ——— color picker (EyeDropper mocked: each open() returns the next color of window.__picks) ———
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
     await p.waitForTimeout(3500); // Mochi's own hello first (the picker's bubble comes after it)

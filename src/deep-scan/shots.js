@@ -91,6 +91,13 @@
     async run(scan) {
       const done = [];
       try {
+        // A heavy intro — a full-screen WebGL/canvas scene or a visible preloader — is often
+        // still animating in. Give it a bounded moment to settle so we photograph the page, not the loader.
+        try {
+          const bigCanvas = [...document.querySelectorAll('canvas')].some(c => { const r = c.getBoundingClientRect(); return r.width * r.height > innerWidth * innerHeight * 0.5; });
+          const loader = [...document.querySelectorAll('[class*="loader" i],[class*="preload" i],[class*="splash" i],[id*="loader" i]')].some(el => el.offsetParent !== null && el.getBoundingClientRect().width > 50);
+          if (bigCanvas || loader) { scan.spec.notes.push('A heavy intro (full-screen canvas or a preloader) was detected; waited for it to settle before the screenshots.'); await scan.sleep(1800); scan.check(); }
+        } catch (_) { /* best effort */ }
         for (const [k, width] of D.WIDTHS.entries()) {
           scan.check();
           await D.setWidth(scan, width);

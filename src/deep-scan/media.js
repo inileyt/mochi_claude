@@ -113,6 +113,7 @@
             : animated
               ? `An animated ${kind} (${Math.round(r.width)}×${Math.round(r.height)}): measured motion ${where ? `${where}` : ''}${loops}, covering ~${Math.round(motion.movingFraction * 100)}% of it. What it draws comes from JavaScript and can't be read — recreate the effect (e.g. drifting particles / shapes in the same colours), matching where it moves.`
               : `A static ${kind} (${Math.round(r.width)}×${Math.round(r.height)}): no motion measured over ~1s. A still image of the same size is a faithful stand-in.` });
+        if (kind === 'WebGL canvas') approx[approx.length - 1].note += " Mochi's WebGL probe (Menu → Tools) reads the live canvas's renderer, GPU, context attributes, GL extensions, shaders and 3D engine — run it for details the scan can't put in the spec.";
       } else if (tag === 'iframe' || tag === 'embed' || tag === 'object') {
         const src = el.getAttribute('src') || el.getAttribute('data') || '';
         let host = null; try { host = new URL(src, location.href).hostname; } catch (_) { /* none */ }
