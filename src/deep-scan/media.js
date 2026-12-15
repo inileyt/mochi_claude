@@ -97,8 +97,13 @@
           ...(own ? { src: (el.getAttribute('src') || '').split(/[?#]/)[0].split('/').pop() || null, alt: el.getAttribute('alt') || '' } : {}) });
       } else if (tag === 'video') {
         const bg = el.autoplay && el.muted && el.loop && r.width >= innerWidth * 0.6;
-        videos.push({ selector: selOf(el), ...box(el, r), autoplay: el.autoplay, muted: el.muted, loop: el.loop, controls: el.controls, background: bg, poster: !!el.poster });
-        approx.push({ what: bg ? 'background video' : 'video', where: selOf(el), note: `${bg ? 'A looping, muted background video' : 'A video'} (${Math.round(r.width)}×${Math.round(r.height)}). Use your own video or a still placeholder of the same size.` });
+        const cur = el.currentSrc || '';
+        const srcs = [cur, ...[...el.querySelectorAll('source')].map(s => s.src || s.getAttribute('src') || '')].filter(Boolean);
+        const stream = cur.startsWith('blob:') ? 'mse-blob' : srcs.some(u => /\.m3u8(\?|#|$)/i.test(u)) ? 'hls' : srcs.some(u => /\.mpd(\?|#|$)/i.test(u)) ? 'dash' : srcs.some(u => /^https?:/i.test(u)) ? 'progressive' : 'unknown';
+        const tracks = [...el.querySelectorAll('track')].map(t => ({ kind: t.getAttribute('kind') || 'subtitles', srclang: t.getAttribute('srclang') || null, label: t.getAttribute('label') || null }));
+        videos.push({ selector: selOf(el), ...box(el, r), autoplay: el.autoplay, muted: el.muted, loop: el.loop, controls: el.controls, background: bg, poster: !!el.poster, stream, tracks });
+        const streamNote = stream === 'mse-blob' ? ' It streams via MSE (HLS.js/dash.js); the blob: URL is not reusable — find the real .m3u8/.mpd manifest.' : stream === 'hls' ? ' It is an HLS (.m3u8) stream — play with hls.js or Safari.' : stream === 'dash' ? ' It is an MPEG-DASH (.mpd) stream.' : '';
+        approx.push({ what: bg ? 'background video' : 'video', where: selOf(el), note: `${bg ? 'A looping, muted background video' : 'A video'} (${Math.round(r.width)}×${Math.round(r.height)}).${tracks.length ? ` ${tracks.length} caption track(s) — keep them.` : ''}${streamNote} Use your own video or a still placeholder of the same size.` });
       } else if (tag === 'canvas') {
         const { animated, motion } = await analyzeCanvas(scan, el);
         let kind = 'canvas';

@@ -25,5 +25,7 @@
     { version: '1.43.0', key: 'whatsNew.1_43_0' },
     { version: '1.45.0', key: 'whatsNew.1_45_0' },
     { version: '1.46.0', key: 'whatsNew.1_46_0' },
+    { version: '1.47.0', key: 'whatsNew.1_47_0' },
+    { version: '1.48.0', key: 'whatsNew.1_48_0' },
   ];
 })();

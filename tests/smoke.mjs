@@ -920,6 +920,21 @@ groups.deepscan = async () => {
       await p.close();
       return `${t.colors.roles.length} roles, ${Object.keys(t.customProperties).length} variables, ${sizes.length} type styles, base ${t.spacing.base}`;
     });
+    await check('deep: design audit — grades the measured tokens + a11y, writes AUDIT.md', async () => {
+      const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?audit`);
+      const r = await hook(p, 'deepScan', { only: ['structure', 'tokens', 'a11y', 'audit'] }, 90000);
+      const a = r.spec.audit;
+      assert(a && Number.isFinite(a.overall) && /^[A-F]$/.test(a.grade), 'spec.audit set: ' + JSON.stringify(a && { overall: a.overall, grade: a.grade }));
+      assert(a.consistency && Number.isFinite(a.consistency.score) && a.consistency.colors.distinct >= 1, 'consistency computed');
+      assert(a.accessibility && Number.isFinite(a.accessibility.score), 'a11y graded (a11y phase ran)');
+      assert(Array.isArray(a.findings), 'findings array');
+      // The audit rides into the rebuild kit as AUDIT.md.
+      const z = await hook(p, 'deepZip', true, 60000);
+      const text = Buffer.from(z.base64, 'base64').toString('latin1');
+      assert(text.includes('AUDIT.md'), 'AUDIT.md missing from the zip');
+      await p.close();
+      return `overall ${a.grade} (${a.overall}) · consistency ${a.consistency.grade} · a11y ${a.accessibility.grade} · ${a.findings.length} findings`;
+    });
     await check('deep: components — button variants and sizes, styles without browser defaults, tokens used, icons', async () => {
       const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?components`);
       const r = await hook(p, 'deepScan', { only: ['structure', 'tokens', 'components'] }, 60000);
@@ -2544,14 +2559,34 @@ groups.reporter = async () => {
       await f.close();
       return `mobile overflow(+${m.contentW - m.w}px) · desktop ok · shots ok`;
     });
-    await check('video: a <video> — sources, poster and play attributes read; clean HTML built', async () => {
+    await check('video: a <video> — sources, poster, play attrs, caption tracks, stream kind read; clean HTML built', async () => {
       const f = await mochiOn(ctx, `${BASE}/test/next/media-scan.html`);
       await f.waitForTimeout(500);
       const info = await hook(f, 'videoOf', '#vid');
       assert(info && info.sources.length >= 2 && /icon-48/.test(info.poster || ''), JSON.stringify({ s: info?.sources?.length, p: info?.poster }));
       assert(info.attrs.loop && info.attrs.muted && info.attrs.autoplay && !info.attrs.controls, JSON.stringify(info.attrs));
+      // New: caption tracks, stream kind, background heuristic, playback state.
+      assert(info.tracks.length === 2 && info.tracks[0].srclang === 'en' && info.tracks[0].default && info.tracks[1].srclang === 'fr', JSON.stringify(info.tracks));
+      assert(info.stream.kind === 'progressive' && info.background === true && info.playback && typeof info.playback.paused === 'boolean', JSON.stringify({ stream: info.stream.kind, bg: info.background }));
       await f.close();
-      return `${info.sources.length} sources · poster · ${Object.entries(info.attrs).filter(([, v]) => v === true).map(([k]) => k).join('+')}`;
+      return `${info.sources.length} sources · ${info.tracks.length} tracks · stream ${info.stream.kind} · bg ${info.background}`;
+    });
+    await check('video: an HLS stream is named (.m3u8 → not a plain <video>)', async () => {
+      const f = await mochiOn(ctx, `${BASE}/test/next/media-scan.html`);
+      await f.waitForTimeout(300);
+      const info = await hook(f, 'videoOf', '#vid-hls');
+      assert(info && info.stream.kind === 'hls' && /m3u8/.test(info.stream.note), JSON.stringify(info?.stream));
+      await f.close();
+      return `stream ${info.stream.kind}`;
+    });
+    await check('video: a YouTube embed is recognised and the correct iframe written', async () => {
+      const f = await mochiOn(ctx, `${BASE}/test/next/media-scan.html`);
+      await f.waitForTimeout(300);
+      const info = await hook(f, 'videoOf', '#yt');
+      assert(info && info.provider === 'youtube' && info.id === 'dQw4w9WgXcQ', JSON.stringify(info));
+      assert(info.params && (info.params.autoplay === '1' || info.params.mute === '1'), 'embed params read: ' + JSON.stringify(info.params));
+      await f.close();
+      return `${info.provider} · ${info.id}`;
     });
     await check('hero: the top section — its CSS animation is kept and a scroll reveal is rebuilt', async () => {
       const f = await mochiOn(ctx, `${BASE}/test/next/media-scan.html`);

@@ -94,6 +94,7 @@ const FILES = [
   'src/deep-scan/libs.js',
   'src/deep-scan/theme-variants.js',
   'src/deep-scan/a11y.js',
+  'src/deep-scan/audit.js',
   'src/deep-scan/content.js',
   'src/deep-scan/project.js',
   'src/deep-scan/combine.js',
