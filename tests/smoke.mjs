@@ -920,6 +920,21 @@ groups.deepscan = async () => {
       await p.close();
       return `${t.colors.roles.length} roles, ${Object.keys(t.customProperties).length} variables, ${sizes.length} type styles, base ${t.spacing.base}`;
     });
+    await check('deep: design audit — grades the measured tokens + a11y, writes AUDIT.md', async () => {
+      const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?audit`);
+      const r = await hook(p, 'deepScan', { only: ['structure', 'tokens', 'a11y', 'audit'] }, 90000);
+      const a = r.spec.audit;
+      assert(a && Number.isFinite(a.overall) && /^[A-F]$/.test(a.grade), 'spec.audit set: ' + JSON.stringify(a && { overall: a.overall, grade: a.grade }));
+      assert(a.consistency && Number.isFinite(a.consistency.score) && a.consistency.colors.distinct >= 1, 'consistency computed');
+      assert(a.accessibility && Number.isFinite(a.accessibility.score), 'a11y graded (a11y phase ran)');
+      assert(Array.isArray(a.findings), 'findings array');
+      // The audit rides into the rebuild kit as AUDIT.md.
+      const z = await hook(p, 'deepZip', true, 60000);
+      const text = Buffer.from(z.base64, 'base64').toString('latin1');
+      assert(text.includes('AUDIT.md'), 'AUDIT.md missing from the zip');
+      await p.close();
+      return `overall ${a.grade} (${a.overall}) · consistency ${a.consistency.grade} · a11y ${a.accessibility.grade} · ${a.findings.length} findings`;
+    });
     await check('deep: components — button variants and sizes, styles without browser defaults, tokens used, icons', async () => {
       const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?components`);
       const r = await hook(p, 'deepScan', { only: ['structure', 'tokens', 'components'] }, 60000);
