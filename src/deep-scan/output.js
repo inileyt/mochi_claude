@@ -128,6 +128,15 @@
     const bytes = Mochi.zip.build(await D.files(scan));
     return { name: D.zipName(scan), base64: toB64(bytes) };
   };
+  // Test hook: one named file from the last deep scan's kit, as text (local test pages only).
+  Mochi.debugHooks.deepFile = async name => {
+    const scan = D.last;
+    if (!scan) return null;
+    const f = (await D.files(scan)).find(x => x.name === name);
+    if (!f) return null;
+    const data = typeof f.data === 'string' ? f.data : new TextDecoder().decode(f.data);
+    return { name, data };
+  };
   // Test hook: set the user's wishes on the last scan (so PROMPT.md includes them).
   Mochi.debugHooks.deepSetNotes = text => { if (D.last) D.last.userNotes = text; return !!D.last; };
   // Multi-page project test hooks.

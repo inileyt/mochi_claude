@@ -969,6 +969,20 @@ groups.deepscan = async () => {
       await p.close();
       return `${st.length} components, ${r.shots.length} state screenshots`;
     });
+    await check('deep: component code — components.css + components.html, real classes wired to tokens + measured states', async () => {
+      const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?code`);
+      await hook(p, 'deepScan', { only: ['structure', 'tokens', 'components', 'states'] }, 120000);
+      const z = await hook(p, 'deepZip', true, 60000);
+      const text = Buffer.from(z.base64, 'base64').toString('latin1');
+      assert(text.includes('components.css') && text.includes('components.html'), 'component files missing from the zip');
+      const r = await hook(p, 'deepFile', 'components.css', 30000);
+      const css = r.data || r;
+      assert(/\.btn-primary[\w-]*\s*\{/.test(css), 'no .btn-primary class in components.css: ' + css.slice(0, 400));
+      assert(/var\(--brand\)/.test(css), 'brand token not substituted into the class');
+      assert(/\.btn-primary[\w-]*:hover\s*\{/.test(css), 'measured hover state not emitted');
+      await p.close();
+      return `components.css ${css.split('\n').length} lines, tokens + hover wired`;
+    });
     await check('deep: clicks — safe controls only: dropdown, dialog, tabs, accordion, details, carousel, burger at 390; how each opens/closes; page restored', async () => {
       const before = serverHits.length;
       const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?clicks`);
