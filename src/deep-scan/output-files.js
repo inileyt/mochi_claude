@@ -109,6 +109,7 @@
       '',
       "Each measured value in `spec.json` carries an **`evidence`** tag: **`measured`** = read from the live page, treat as exact; **`inferred`** = fitted from samples, get as close as you can; **`unknown`** = couldn't be seen, make a faithful guess. Never silently drop something marked `measured`.", '',
       '## 1. Pick the stack', '',
+      ...((s.designSystem?.detected || []).length ? [`- **Design system detected: ${s.designSystem.primary}${s.designSystem.detected.length > 1 ? ` (also ${s.designSystem.detected.slice(1).map(d => d.name).join(', ')})` : ''}.** ${s.designSystem.note} See SPEC.md → "Design system" for the evidence.`] : []),
       '- **Default:** semantic HTML + CSS + vanilla JS — `index.html`, `styles.css` (start from `tokens.css`), `script.js`. No framework, no build step.',
       '- **Alternative (if asked):** React + Tailwind — use `tailwind.config.js`, one component per region and per repeated component in SPEC.md. `components.css` + `components.html` (plain) and `components.jsx` (React: `<Button>`, `<Field>` and one component per detected block, wired to the same classes) are ready-made starting points when the scan found components.',
       ...((s.libraries?.detected || []).length ? [`- **Libraries measured on the live page (use the same ones):** ${s.libraries.detected.map(l => l.name + (l.version ? ` ${l.version}` : '')).join(', ')}. They drive the motion/3D/scroll — a lookalike won't match.`] : []), '',

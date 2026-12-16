@@ -920,6 +920,17 @@ groups.deepscan = async () => {
       await p.close();
       return `${t.colors.roles.length} roles, ${Object.keys(t.customProperties).length} variables, ${sizes.length} type styles, base ${t.spacing.base}`;
     });
+    await check('deep: design system — reads the live DOM, no false framework on a hand-CSS page', async () => {
+      const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?ds`);
+      const r = await hook(p, 'deepScan', { only: ['structure', 'designsystem'] }, 60000);
+      const ds = r.spec.designSystem;
+      assert(ds && Array.isArray(ds.detected) && typeof ds.note === 'string' && ds.note.length, 'spec.designSystem shape: ' + JSON.stringify(ds));
+      // The fixture is hand-written CSS — the detector must not invent a framework.
+      assert(!ds.detected.some(d => d.confidence === 'high'), 'false high-confidence framework: ' + JSON.stringify(ds.detected));
+      assert(ds.utilityFirst === false, 'utilityFirst should be false on hand-CSS');
+      await p.close();
+      return ds.detected.length ? `low/medium: ${ds.detected.map(d => `${d.name}:${d.confidence}`).join(', ')}` : 'custom CSS (no framework) — correct';
+    });
     await check('deep: design audit — grades the measured tokens + a11y, writes AUDIT.md', async () => {
       const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?audit`);
       const r = await hook(p, 'deepScan', { only: ['structure', 'tokens', 'a11y', 'audit'] }, 90000);
