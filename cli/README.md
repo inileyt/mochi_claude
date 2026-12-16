@@ -1,0 +1,60 @@
+# Mochi CLI
+
+Run a Mochi scan from the terminal. `mochi scan <url>` opens the page in a
+**headless browser** (Playwright) and writes a **rebuild kit** (a `.zip`) you can
+hand to an AI coding agent or a teammate.
+
+This is the **command-line quick scan** — the scriptable subset of the browser
+extension's deep scan. It gives you:
+
+- **Screenshots** at four widths (1440 / 1024 / 768 / 390 px)
+- **`tokens.css`** — measured colours, fonts, spacing and radii, plus the page's own CSS variables
+- **`DESIGN-SYSTEM.md`** — which CSS framework the page uses (Tailwind, Bootstrap, MUI, shadcn/ui…), reusing the extension's own detector
+- **`A11Y.md`** — a quick accessibility pass (lang, heading outline, missing `alt`, unnamed controls, landmarks)
+- **`PROMPT.md`** — instructions for an AI agent, and **`spec.json`** with everything machine-readable
+
+The full deep scan — per-component styles, hover/click states, motion and
+scroll behaviour — is the **browser extension**, which needs a real browser
+session (and your logins). The CLI is read-only: it loads and reads the page;
+it **never clicks, types or submits**.
+
+## Use
+
+```bash
+node cli/mochi.mjs scan https://example.com
+```
+
+Options:
+
+| Flag | Meaning |
+| --- | --- |
+| `-o, --out <file>` | where to write the `.zip` (default: `rebuild-<host>-<date>.zip`) |
+| `--own` | your own site — skip the placeholder-branding note |
+| `--widths <list>` | screenshot widths, comma-separated (default: `1440,1024,768,390`) |
+| `--timeout <seconds>` | page-load timeout (default: 45) |
+| `--headful` | show the browser (default: headless) |
+
+Example:
+
+```bash
+node cli/mochi.mjs scan https://example.com -o kit.zip --own --widths 1440,768
+```
+
+## Notes
+
+- **Logged-in pages:** a fresh headless browser is not signed in anywhere, so it
+  sees only what a logged-out visitor sees. For pages behind a login, use the
+  browser extension in your own session.
+- **Playwright** is the only dependency, and it drives the Chromium that is
+  already present in this environment. It reuses the extension's own
+  `src/deep-scan/design-system.js` and `src/deep-scan/zip.js` directly, so the
+  framework detection and zip format stay identical to the extension.
+
+## Test
+
+```bash
+node cli/mochi.test.mjs
+```
+
+Runs the pure colour/token shaping checks and an end-to-end scan of the repo's
+own `test/deep-scan/landing.html` fixture, asserting the produced kit.

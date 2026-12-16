@@ -1,0 +1,104 @@
+/*
+ * Mochi CLI — the browser side. Opens the URL in headless Chromium (Playwright)
+ * and reads the signals the kit needs:
+ *   - design-system signals, via the extension's OWN gather() (src/deep-scan/
+ *     design-system.js injected into the page — no divergence from the extension)
+ *   - design tokens and a quick a11y pass (CLI-side page.evaluate)
+ *   - full-page screenshots at four widths
+ * Read-only: it loads the page and reads it. It never clicks, types or submits.
+ */
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+// Playwright resolves via CommonJS from the environment (no local node_modules),
+// so load it with createRequire rather than a bare ESM import.
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const DESIGN_SYSTEM_JS = fileURLToPath(new URL('../src/deep-scan/design-system.js', import.meta.url));
+const WIDTHS = [1440, 1024, 768, 390];
+
+// ——— in-page gatherers (run in the browser via page.evaluate) ———
+function gatherTokens() {
+  const varMap = {};
+  try {
+    for (const sh of document.styleSheets) {
+      let rules; try { rules = sh.cssRules; } catch { continue; }
+      if (!rules) continue;
+      for (const r of rules) { const st = r.style; if (!st) continue; for (let i = 0; i < st.length; i++) { const p = st[i]; if (p.startsWith('--')) varMap[p] = st.getPropertyValue(p).trim(); } }
+    }
+  } catch { /* ignore */ }
+  const root = getComputedStyle(document.documentElement);
+  for (const k of Object.keys(varMap)) { const now = root.getPropertyValue(k).trim(); if (now) varMap[k] = now; }
+
+  const bg = {}, text = {}, border = {}, fam = {}, type = {}, space = {}, radius = {}, shadow = {};
+  const add = (m, k, w) => { if (!k) return; m[k] = (m[k] || 0) + w; };
+  const all = document.querySelectorAll('body *');
+  const cap = Math.min(all.length, 4000);
+  for (let i = 0; i < cap; i++) {
+    const el = all[i];
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    const cs = getComputedStyle(el);
+    add(bg, cs.backgroundColor, Math.round(r.width * r.height));
+    const leaf = el.children.length === 0;
+    const txt = leaf ? (el.textContent || '').trim().length : 0;
+    if (txt) { add(text, cs.color, txt); add(fam, cs.fontFamily.split(',')[0].replace(/["']/g, '').trim(), txt); add(type, `${cs.fontSize}/${cs.lineHeight}/${cs.fontWeight}`, txt); }
+    if (parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none') add(border, cs.borderTopColor, 1);
+    for (const p of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'rowGap', 'columnGap']) { const v = Math.round(parseFloat(cs[p])); if (v > 0 && v <= 200) add(space, String(v), 1); }
+    if (cs.borderTopLeftRadius !== '0px') add(radius, cs.borderTopLeftRadius, 1);
+    if (cs.boxShadow !== 'none') add(shadow, cs.boxShadow, 1);
+  }
+  return { varMap, bg, text, border, fam, type, space, radius, shadow };
+}
+
+function gatherA11y() {
+  const lang = document.documentElement.getAttribute('lang') || '';
+  const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map(h => ({ level: +h.tagName[1], text: (h.textContent || '').trim().slice(0, 60) }));
+  const imgs = [...document.querySelectorAll('img')];
+  const controls = [...document.querySelectorAll('button, a[href], [role="button"]')];
+  const named = c => (c.textContent || '').trim() || c.getAttribute('aria-label') || c.getAttribute('title') || c.querySelector('img[alt]:not([alt=""])');
+  return {
+    lang,
+    headings: { h1Count: hs.filter(h => h.level === 1).length, outline: hs.slice(0, 40) },
+    images: { total: imgs.length, missingAlt: imgs.filter(i => !i.hasAttribute('alt')).length },
+    controls: { total: controls.length, unnamed: controls.filter(c => !named(c)).length },
+    landmarks: { main: !!document.querySelector('main, [role="main"]'), nav: document.querySelectorAll('nav, [role="navigation"]').length },
+  };
+}
+
+export async function scanUrl(url, opts = {}) {
+  const t0 = Date.now();
+  const widths = opts.widths || WIDTHS;
+  const browser = await chromium.launch({ headless: opts.headful ? false : true });
+  try {
+    const context = await browser.newContext({ viewport: { width: widths[0], height: 900 }, deviceScaleFactor: 1 });
+    // Give the design-system gather() a harness stub, then inject the extension's own file.
+    await context.addInitScript(() => { window.Mochi = { deepScan: { addPhase() {}, writers: [] } }; });
+    const page = await context.newPage();
+    const resp = await page.goto(url, { waitUntil: 'load', timeout: opts.timeout || 45000 });
+    if (resp && !resp.ok() && resp.status() >= 400) throw new Error(`the page returned HTTP ${resp.status()}`);
+    await page.waitForTimeout(opts.settle || 1200); // let late CSS/fonts/JS settle
+
+    await page.addScriptTag({ path: DESIGN_SYSTEM_JS });
+    const dsSignals = await page.evaluate(() => window.Mochi.deepDesignSystem.gather());
+    const rawTokens = await page.evaluate(gatherTokens);
+    const a11y = await page.evaluate(gatherA11y);
+    const title = await page.title();
+
+    const screenshots = [];
+    for (const w of widths) {
+      await page.setViewportSize({ width: w, height: 900 });
+      await page.waitForTimeout(350);
+      screenshots.push({ name: `full-${w}.png`, data: await page.screenshot({ fullPage: true, type: 'png' }) });
+    }
+
+    return {
+      title,
+      source: { url, host: hostOf(url), viewport: { width: widths[0], height: 900 }, ownSite: !!opts.own, scannedAt: new Date().toISOString(), ms: Date.now() - t0 },
+      dsSignals, rawTokens, a11y, screenshots,
+    };
+  } finally {
+    await browser.close();
+  }
+}
+
+function hostOf(url) { try { return new URL(url).host; } catch { return url; } }
