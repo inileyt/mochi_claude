@@ -60,6 +60,24 @@ rules from step 2 are what protect the data. Reload the extension at
 
 ## 4. Optional: limits and keeping it tidy
 
+- **App Check (the real guard against abuse):** the rules check the *shape* of
+  every write (see `firestore.rules`), but they can't limit how *often* someone
+  writes — a script could still burn your quota or slowly inflate a friendship's
+  XP one write at a time. App Check closes that by only accepting requests that
+  come from your real extension.
+  1. **Build → App Check → Get started.** Register your web app with the
+     **reCAPTCHA v3** provider (paste the site key it gives you into
+     `src/online-config.js` as `appCheckKey` if your build reads one; a plain
+     web app can run reCAPTCHA v3 from the content script).
+  2. Turn on enforcement for **Cloud Firestore** and **Authentication**, but
+     start each in **Monitor** mode (App Check → the product → *Monitor*). Watch
+     the metrics for a few days so you can see verified vs. unverified traffic.
+  3. Only once almost all traffic is verified, switch them to **Enforce**.
+     Flipping straight to Enforce would cut off everyone whose client hasn't
+     sent a token yet.
+  > Skipping App Check is fine for a few friends; add it before you share Mochi
+  > widely, since anonymous sign-up + unlimited writes is the one thing the
+  > rules alone cannot bound.
 - **Budget alert:** the free plan (Spark) can't charge you; it just stops
   when a daily limit is reached. Mochi's use is tiny: a check every 45
   seconds while a tab with Mochi is open and visible, and every 5 seconds
