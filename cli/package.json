@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Mochi Deep Scan from the command line — open a URL in a headless browser and write a rebuild kit (screenshots, design tokens, design-system detection, a quick a11y pass).",
-  "bin": { "mochi": "./mochi.mjs" },
+  "bin": { "mochi": "./mochi.mjs", "mochi-mcp": "./mcp.mjs" },
   "scripts": {
-    "test": "node mochi.test.mjs"
+    "test": "node mochi.test.mjs && node mcp.test.mjs"
   },
   "dependencies": {
     "playwright": "1.63.0"

@@ -40,6 +40,34 @@ Example:
 node cli/mochi.mjs scan https://example.com -o kit.zip --own --widths 1440,768
 ```
 
+## MCP server
+
+The same quick scan is exposed over the **Model Context Protocol (MCP)** — the
+open standard MCP-aware assistants (Claude Desktop, some editors) use to call
+external tools — so an assistant can ask Mochi to scan a page itself.
+
+```bash
+node cli/mcp.mjs
+```
+
+It speaks JSON-RPC 2.0 over stdio (the MCP stdio transport) and exposes one
+tool, **`mochi_scan`** (`{ url, out?, own?, widths? }`): it writes the `.zip` and
+returns a summary with `PROMPT.md` and `tokens.css` inlined. No new dependency —
+it is hand-rolled on top of the same scan core, so Playwright stays the only one.
+
+Register it with an MCP client by pointing at `cli/mcp.mjs`, e.g.:
+
+```json
+{
+  "mcpServers": {
+    "mochi": { "command": "node", "args": ["/absolute/path/to/mochi_claude/cli/mcp.mjs"] }
+  }
+}
+```
+
+(After `npm install -g` / `npm link` in `cli/`, the `mochi-mcp` command is on
+your `PATH` and can be used in place of `node .../cli/mcp.mjs`.)
+
 ## Notes
 
 - **Logged-in pages:** a fresh headless browser is not signed in anywhere, so it
@@ -53,8 +81,9 @@ node cli/mochi.mjs scan https://example.com -o kit.zip --own --widths 1440,768
 ## Test
 
 ```bash
-node cli/mochi.test.mjs
+node cli/mochi.test.mjs   # CLI: colour/token shaping + end-to-end scan of the fixture
+node cli/mcp.test.mjs      # MCP: handshake + tools/list + tools/call scanning the fixture
 ```
 
-Runs the pure colour/token shaping checks and an end-to-end scan of the repo's
-own `test/deep-scan/landing.html` fixture, asserting the produced kit.
+Both scan the repo's own `test/deep-scan/landing.html` fixture and assert the
+produced kit. `npm test` (in `cli/`) runs the two.
