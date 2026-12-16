@@ -1146,6 +1146,7 @@
     "whatsNew.1_47_0": "设计审计（v1.47）。深度扫描现在会为它测量到的内容打分——设计 token 的一致性（近乎重复的颜色、过散的字号阶梯、偏离网格的间距、过多的圆角/阴影）以及页面的无障碍程度（对比度、替代文本、控件名称、标题）——给出等级和按优先级排列的具体修复建议，保存为重建套件中的 AUDIT.md。",
     "whatsNew.1_48_0": "更丰富的视频扫描（v1.48）。“扫描视频”现在会读取字幕轨道、流式方式（渐进式 / HLS / DASH / MSE-blob——并在 blob: URL 不可复用时说明）、播放器库（video.js、Plyr 等）、宽高比和实时播放状态。对于已暂停的同源视频，它会沿时间轴抓取几帧（联系表）并把播放头放回原处。它现在还能识别 YouTube / Vimeo 嵌入，并写出正确的 iframe。",
     "whatsNew.1_49_0": "组件代码（v1.49）。深度扫描现在会把 components.css 和 components.html 写入重建套件——为每个检测到的组件（按钮及其变体与尺寸、输入框、卡片等）生成一个自包含的类，在扫描匹配到的地方接入 var(--…) 设计 token，附带测量到的 :hover / :focus / :active 规则，以及一个渲染它们的预览页面。扫描现在交付的是搭建好的组件，而不只是描述。",
+    "whatsNew.1_50_0": "React 组件（v1.50）。重建套件现在还包含 components.jsx——把相同的组件做成 React 函数组件（一个 <Button variant size>、一个 <Field>，以及每个检测到的区块一个组件），使用与 components.css 相同的类名，并附带一个渲染全部组件的 <Preview>。可直接粘贴进 React 应用。HTML+CSS 还是 React，由你决定。",
     'anim.kind.canvas': "canvas 动画",
     'menu.group.look': "查看页面",
     'menu.group.capture': "从页面捕获",

@@ -983,6 +983,20 @@ groups.deepscan = async () => {
       await p.close();
       return `components.css ${css.split('\n').length} lines, tokens + hover wired`;
     });
+    await check('deep: React code — components.jsx: one <Button variant size>, <Field>, a <Preview>, same classes as the css', async () => {
+      const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?jsx`);
+      await hook(p, 'deepScan', { only: ['structure', 'tokens', 'components', 'states'] }, 120000);
+      const z = await hook(p, 'deepZip', true, 60000);
+      assert(Buffer.from(z.base64, 'base64').toString('latin1').includes('components.jsx'), 'components.jsx missing from the zip');
+      const r = await hook(p, 'deepFile', 'components.jsx', 30000);
+      const jsx = r.data || r;
+      assert(/import '\.\/components\.css';/.test(jsx), 'does not pair with components.css');
+      assert(/export function Button\(\{ variant = "primary"/.test(jsx), 'no <Button> with a primary default: ' + jsx.slice(0, 300));
+      assert(/\['btn', variant,/.test(jsx), 'Button class is not built the shared way');
+      assert(/export default function Preview\(\)/.test(jsx) && /<Button variant=/.test(jsx), 'no runnable <Preview>');
+      await p.close();
+      return `components.jsx ${jsx.split('\n').length} lines, Button + Preview`;
+    });
     await check('deep: clicks — safe controls only: dropdown, dialog, tabs, accordion, details, carousel, burger at 390; how each opens/closes; page restored', async () => {
       const before = serverHits.length;
       const p = await mochiOn(ctx, `${BASE}/test/deep-scan/landing.html?clicks`);
