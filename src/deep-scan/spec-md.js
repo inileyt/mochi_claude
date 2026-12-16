@@ -77,6 +77,17 @@
     if (s.geometry?.contentColumn) { const c = s.geometry.contentColumn; out.push(`Main content column: max-width ${c.maxWidth}, centred, side padding ${c.sidePadding} (content ${c.contentWidth}px wide at ${c.at}px).`, ''); }
     if (s.responsive?.breakpoints) out.push(`Breakpoints: ${s.responsive.breakpoints.map(b => `${b.kind}-width ${b.px}px`).join(', ') || 'none found'}.`, '');
 
+    if (s.designSystem) {
+      const ds = s.designSystem;
+      out.push('## Design system', '');
+      if (ds.detected.length) {
+        for (const d of ds.detected) out.push(`- **${d.name}** — ${d.confidence} confidence (${d.evidence.join('; ')})`);
+        out.push('', ds.note, '');
+      } else {
+        out.push(ds.note, '');
+      }
+    }
+
     out.push('## Design tokens', '', 'Full set: `tokens.css` and `tailwind.config.js`.', '');
     if (t.colors) out.push(`- Colours by role: ${t.colors.roles.map(c => `${c.role} ${c.hex}`).join(', ')}`);
     if (t.customProperties && Object.keys(t.customProperties).length) out.push(`- The site's own CSS variables: ${Object.entries(t.customProperties).slice(0, 24).map(([k, v]) => `\`${k}: ${v}\``).join(', ')}`);
