@@ -7,6 +7,10 @@
 - `npm test` → the fast unit tests in `test/*.test.js`.
 - `./verify.sh` → syntax of every JS file, manifest.json (and every file it, the HTML pages and the worker load), unit tests.
 
+## CI (`.github/workflows/ci.yml`)
+
+On every pull request and every non-`main` branch push, GitHub runs two jobs: **verify** (`./verify.sh` — syntax, manifest parity, unit tests) and **cli** (the `cli/` tools' own CLI + MCP tests in headless Chromium). `main` is left to `release.yml`, which runs the same unit tests before it publishes.
+
 ## Smoke test groups (`node tests/smoke.mjs [group …]`)
 
 `base` (moods, chat watcher, themes, drag, toolbar, chrome:// badge) · `sync` · `fallback` · `onboarding` · `birthday` · `sites`.

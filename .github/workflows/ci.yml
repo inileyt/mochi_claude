@@ -1,0 +1,49 @@
+# Runs the checks on every pull request and on every branch push (main is left
+# to release.yml, which runs the same unit tests before it publishes).
+#   - verify: JS syntax, manifest.json parity, and the extension unit tests.
+#   - cli:    the command-line tools' own tests (CLI + MCP), in a real browser.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify — syntax, manifest parity, unit tests
+        run: ./dev/verify.sh
+
+  cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is there a cli/ to test?
+        id: has_cli
+        run: |
+          if [ -f cli/package.json ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "yes=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.has_cli.outputs.yes == 'true'
+        with:
+          node-version: '22'
+      - name: Install CLI dependencies
+        if: steps.has_cli.outputs.yes == 'true'
+        working-directory: cli
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium for Playwright
+        if: steps.has_cli.outputs.yes == 'true'
+        working-directory: cli
+        run: npx playwright install --with-deps chromium
+      - name: CLI + MCP tests
+        if: steps.has_cli.outputs.yes == 'true'
+        run: npm test
+        working-directory: cli
