@@ -1149,6 +1149,7 @@
     "whatsNew.1_49_0": "组件代码（v1.49）。深度扫描现在会把 components.css 和 components.html 写入重建套件——为每个检测到的组件（按钮及其变体与尺寸、输入框、卡片等）生成一个自包含的类，在扫描匹配到的地方接入 var(--…) 设计 token，附带测量到的 :hover / :focus / :active 规则，以及一个渲染它们的预览页面。扫描现在交付的是搭建好的组件，而不只是描述。",
     "whatsNew.1_50_0": "React 组件（v1.50）。重建套件现在还包含 components.jsx——把相同的组件做成 React 函数组件（一个 <Button variant size>、一个 <Field>，以及每个检测到的区块一个组件），使用与 components.css 相同的类名，并附带一个渲染全部组件的 <Preview>。可直接粘贴进 React 应用。HTML+CSS 还是 React，由你决定。",
     "whatsNew.1_51_0": "设计系统检测（v1.51）。深度扫描现在会根据类名、运行时 CSS 变量和 Radix 的 data 属性，判断页面构建于哪个 CSS 框架或组件库——Tailwind、Bootstrap、Material UI、Chakra、Ant Design、shadcn/ui 等——并为每项给出置信度和依据。SPEC.md 和 PROMPT.md 现在会直接说“用 Tailwind 重建”，而不是让智能体去猜，从而让重建使用同一套系统，而非手写 CSS 的仿制品。",
+    "whatsNew.1_52_0": "大型重建套件也能可靠下载（v1.52）。当扫描生成较大的 zip（大量整页截图）时，下载不再有被截断的风险——临时文件链接现在会按文件大小保持足够长的时间，直到浏览器保存完成。另外：当检测到设计系统时，PROMPT.md 现在会让智能体直接用它来构建，而不是同时建议纯 HTML，二者不再相互矛盾。",
     'anim.kind.canvas': "canvas 动画",
     'menu.group.look': "查看页面",
     'menu.group.capture': "从页面捕获",

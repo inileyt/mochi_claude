@@ -25,17 +25,23 @@
     return files;
   };
 
-  D.download = async (scan, ctx) => {
-    const blob = Mochi.zip.blob(await D.files(scan));
-    const name = D.zipName(scan);
+  // Save a Blob via a temporary object-URL link. The object URL must stay alive
+  // until the browser has finished copying the blob to disk; revoking too early
+  // truncates a large download. So the lifetime scales with the file size
+  // (≥60s, ~1s per MB, capped at 10 min) instead of a fixed short timer — a big
+  // rebuild zip (many full-page screenshots) can take a while to flush.
+  function saveBlob(blob, name, ctx) {
     const url = URL.createObjectURL(blob);
     const a = Mochi.ui.h('a', { href: url, download: name, style: { display: 'none' } });
     ctx.companion.shadow.append(a);
     a.click();
-    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+    const ms = Math.min(600000, Math.max(60000, Math.round(blob.size / 1e6) * 1000));
+    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, ms);
     ctx.actions?.downloaded?.(name);
     return { name, bytes: blob.size };
-  };
+  }
+
+  D.download = async (scan, ctx) => saveBlob(Mochi.zip.blob(await D.files(scan)), D.zipName(scan), ctx);
 
   /** The pocket keeps the short version (the screenshots are too big for browser storage: the zip is the download). */
   async function toPocket(scan) {
@@ -59,11 +65,7 @@
     const entries = await D.project.list();
     if (!entries.length) return null;
     const name = D.combineName(entries);
-    const url = URL.createObjectURL(Mochi.zip.blob(D.combine(entries)));
-    const a = Mochi.ui.h('a', { href: url, download: name, style: { display: 'none' } });
-    ctx.companion.shadow.append(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
-    ctx.actions?.downloaded?.(name);
+    saveBlob(Mochi.zip.blob(D.combine(entries)), name, ctx);
     return { name, pages: entries.length };
   };
 
