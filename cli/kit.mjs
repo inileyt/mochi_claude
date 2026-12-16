@@ -128,6 +128,17 @@ function readmeMd(spec) {
   ].join('\n') + '\n';
 }
 
+// ——— gather result → the spec (shared by the CLI and the MCP server) ———
+export function assembleSpec(g) {
+  return {
+    tool: 'mochi-cli', title: g.title, source: g.source,
+    designSystem: detectDesignSystem(g.dsSignals),
+    tokens: shapeTokens(g.rawTokens),
+    a11y: g.a11y,
+    screenshots: g.screenshots.map(s => s.name),
+  };
+}
+
 // ——— assemble every file, then the zip bytes ———
 export function buildKit(spec, screenshots) {
   const files = [

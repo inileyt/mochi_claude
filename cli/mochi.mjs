@@ -12,7 +12,7 @@
  */
 import { writeFile } from 'node:fs/promises';
 import { scanUrl } from './gather.mjs';
-import { shapeTokens, detectDesignSystem, buildKit } from './kit.mjs';
+import { assembleSpec, buildKit } from './kit.mjs';
 
 function parseArgs(argv) {
   const a = { widths: [1440, 1024, 768, 390], own: false, headful: false };
@@ -56,13 +56,7 @@ export async function run(argv) {
 
   console.error(`Scanning ${a.url} …`);
   const g = await scanUrl(a.url, { own: a.own, widths: a.widths, headful: a.headful, timeout: a.timeout });
-  const spec = {
-    tool: 'mochi-cli', title: g.title, source: g.source,
-    designSystem: detectDesignSystem(g.dsSignals),
-    tokens: shapeTokens(g.rawTokens),
-    a11y: g.a11y,
-    screenshots: g.screenshots.map(s => s.name),
-  };
+  const spec = assembleSpec(g);
   const { bytes } = buildKit(spec, g.screenshots);
   const out = a.out || `rebuild-${slug(g.source.host)}-${today()}.zip`;
   await writeFile(out, bytes);
