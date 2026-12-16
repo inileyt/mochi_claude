@@ -83,6 +83,8 @@
     const bp = s.responsive?.breakpoints || [];
     const out = [
       '# Rebuild this page — instructions for an AI coding agent', '',
+      `**In one line:** rebuild this page as a pixel-faithful, fully working copy — exact layout and sizes, every state, animation and scroll behaviour, responsive at all four widths${own ? ', using the original content.' : ', with placeholder branding (no original logos, names, photos or copy).'}`, '',
+      "**Hard rules:** (1) match SPEC.md's exact numbers — never eyeball sizes from the screenshots. (2) The motion is required — a static rebuild is incomplete. (3) Nothing here is optional; where something is marked approximate, recreate it faithfully, don't drop it.", '',
       'You are given a **Rebuild Spec** made by Mochi Deep Scan (a browser extension that measured the page locally):', '',
       '- `SPEC.md` — the page, region by region, with exact layout, sizes, styles, states, motion and scroll behaviour. **Read it completely before writing code.**',
       '- `spec.json` — the same data, machine-readable (schema: https://github.com/inileyt/mochi_claude/blob/main/docs/rebuild-spec.schema.md).',
@@ -115,6 +117,7 @@
         : ['- **Default:** semantic HTML + CSS + vanilla JS — `index.html`, `styles.css` (start from `tokens.css`), `script.js`. No framework, no build step.']),
       '- **Alternative (if asked):** React + Tailwind — use `tailwind.config.js`, one component per region and per repeated component in SPEC.md. `components.css` + `components.html` (plain) and `components.jsx` (React: `<Button>`, `<Field>` and one component per detected block, wired to the same classes) are ready-made starting points when the scan found components.',
       ...((s.libraries?.detected || []).length ? [`- **Libraries measured on the live page (use the same ones):** ${s.libraries.detected.map(l => l.name + (l.version ? ` ${l.version}` : '')).join(', ')}. They drive the motion/3D/scroll — a lookalike won't match.`] : []), '',
+      '', '**Deliverable:** one folder with the page and its assets — for the default stack `index.html`, `styles.css` (built on `tokens.css`) and `script.js`; for React, the components (start from `components.jsx`) plus an entry that renders them. The `screenshots/` are your reference only — don\'t ship them.', '',
       '## 2. Build it section by section, in this order', '',
       ...regions.map(r => `${r.order}. **${r.name}**${r.type && r.type !== r.name ? ` (${r.type})` : ''} — ${r.layout?.grid ? `grid \`${r.layout.grid.template}\`` : r.layout?.flex ? `flex ${r.layout.flex.direction}` : 'block'}${r.layout?.gap ? `, gap ${r.layout.gap}` : ''}, ${r.geometry?.w}×${r.geometry?.h}px${r.position?.position && r.position.position !== 'relative' ? `, ${r.position.position}` : ''}${r.components?.length ? `, ${r.components.map(c => `${c.name} ×${c.count}`).join(', ')}` : ''}`),
       '', `(Sizes are at the ${s.source.viewport?.width}px window the scan ran in; SPEC.md gives them relative to the parent and the viewport too.) Then the overlays and floating elements listed in SPEC.md. Use the exact sizes, gaps and paddings from SPEC.md, the colours/fonts/spacing/radii from \`tokens.css\`, and the content column (${s.geometry?.contentColumn ? `max-width ${s.geometry.contentColumn.maxWidth}, side padding ${s.geometry.contentColumn.sidePadding}` : 'see SPEC.md'}).`, '',
