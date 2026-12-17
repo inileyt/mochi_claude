@@ -58,7 +58,7 @@ assert.ok(!scannedUrls.some(u => u.endsWith('login.html')), 'login (risky) was N
 const { bytes, site } = buildCrawlKit(crawl);
 const entries = zip.read(bytes);
 const names = entries.map(e => e.name);
-for (const must of ['PROMPT.md', 'README.md', 'tokens.css', 'DESIGN-SYSTEM.md', 'A11Y.md', 'spec.json']) {
+for (const must of ['PROMPT.md', 'README.md', 'tokens.css', 'DESIGN-SYSTEM.md', 'AUDIT.md', 'A11Y.md', 'spec.json']) {
   assert.ok(names.includes(must), `kit missing ${must} (have: ${names.join(', ')})`);
 }
 // one screenshot folder per page
