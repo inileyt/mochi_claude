@@ -11,7 +11,7 @@ extension's deep scan. It gives you:
 - **`tokens.css`** — measured colours, fonts, spacing and radii, plus the page's own CSS variables
 - **`DESIGN-SYSTEM.md`** — which CSS framework the page uses (Tailwind, Bootstrap, MUI, shadcn/ui…), reusing the extension's own detector
 - **`AUDIT.md`** — a design-consistency + accessibility grade with ranked, concrete things to tighten (near-duplicate colours, off-grid spacing, unnamed controls…), reusing the extension's own audit
-- **`A11Y.md`** — a quick accessibility pass (lang, heading outline, missing `alt`, unnamed controls, landmarks)
+- **`A11Y.md`** — a quick accessibility pass (lang, heading outline, missing `alt`, unnamed controls, landmarks, and text-contrast against WCAG AA)
 - **`PROMPT.md`** — instructions for an AI agent, and **`spec.json`** with everything machine-readable
 
 The full deep scan — per-component styles, hover/click states, motion and

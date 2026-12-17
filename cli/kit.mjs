@@ -91,6 +91,9 @@ function a11yMd(a) {
   out.push(`- Headings: ${a.headings.h1Count} \`<h1>\`${a.headings.h1Count === 1 ? '' : ' (should be exactly 1)'}, ${a.headings.outline.length} total`);
   out.push(`- Images: ${a.images.total}, **${a.images.missingAlt} without \`alt\`**`);
   out.push(`- Controls: ${a.controls.total}, **${a.controls.unnamed} with no accessible name**`);
+  if (a.contrast) {
+    out.push(`- Contrast: **${a.contrast.failAA}** of ${a.contrast.checked} text samples fail WCAG AA${a.contrast.worst ? ` (worst ${a.contrast.worst.ratio}:1 — ${a.contrast.worst.fg} on ${a.contrast.worst.bg})` : ''}`);
+  }
   out.push(`- Landmarks: \`<main>\` ${a.landmarks.main ? 'present' : '**missing**'}, ${a.landmarks.nav} \`<nav>\``);
   out.push('', '## Heading outline', '', ...a.headings.outline.map(h => `${'  '.repeat(Math.max(0, h.level - 1))}- h${h.level} ${h.text}`));
   return out.join('\n') + '\n';
@@ -152,7 +155,7 @@ function auditSpec(tokens, a11y, ownSite) {
       headings: { h1Count: a11y.headings.h1Count },
       landmarks: { mainCount: a11y.landmarks.main ? 1 : 0 },
       document: { lang: a11y.lang },
-      // contrast isn't measured by the CLI quick scan — left absent (not judged).
+      contrast: a11y.contrast ? { checked: a11y.contrast.checked, failAA: a11y.contrast.failAA } : undefined,
     } : null,
   };
 }
@@ -261,7 +264,7 @@ function siteA11yMd(site) {
   for (const p of site.pages) {
     const a = p.a11y;
     out.push(`## ${p.title || p.slug} — \`${p.url}\``);
-    out.push(`- \`lang\`: ${a.lang || '**missing**'} · \`<h1>\`: ${a.headings.h1Count}${a.headings.h1Count === 1 ? '' : ' (should be exactly 1)'} · images without \`alt\`: **${a.images.missingAlt}**/${a.images.total} · unnamed controls: **${a.controls.unnamed}**/${a.controls.total} · \`<main>\`: ${a.landmarks.main ? 'yes' : '**missing**'}`);
+    out.push(`- \`lang\`: ${a.lang || '**missing**'} · \`<h1>\`: ${a.headings.h1Count}${a.headings.h1Count === 1 ? '' : ' (should be exactly 1)'} · images without \`alt\`: **${a.images.missingAlt}**/${a.images.total} · unnamed controls: **${a.controls.unnamed}**/${a.controls.total}${a.contrast ? ` · contrast fails: **${a.contrast.failAA}**/${a.contrast.checked}` : ''} · \`<main>\`: ${a.landmarks.main ? 'yes' : '**missing**'}`);
     out.push('');
   }
   return out.join('\n') + '\n';
