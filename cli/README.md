@@ -70,10 +70,16 @@ external tools — so an assistant can ask Mochi to scan a page itself.
 node cli/mcp.mjs
 ```
 
-It speaks JSON-RPC 2.0 over stdio (the MCP stdio transport) and exposes one
-tool, **`mochi_scan`** (`{ url, out?, own?, widths? }`): it writes the `.zip` and
-returns a summary with `PROMPT.md` and `tokens.css` inlined. No new dependency —
-it is hand-rolled on top of the same scan core, so Playwright stays the only one.
+It speaks JSON-RPC 2.0 over stdio (the MCP stdio transport) and exposes two
+tools, each writing the `.zip` and returning a summary with `PROMPT.md` and
+`tokens.css` inlined:
+
+- **`mochi_scan`** (`{ url, out?, own?, widths? }`) — one page.
+- **`mochi_crawl`** (`{ url, out?, own?, widths?, cap? }`) — the whole site (same
+  link-following, robots and page-cap rules as the `crawl` command).
+
+No new dependency — it is hand-rolled on top of the same scan core, so
+Playwright stays the only one.
 
 Register it with an MCP client by pointing at `cli/mcp.mjs`, e.g.:
 
