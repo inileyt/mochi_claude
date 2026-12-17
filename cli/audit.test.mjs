@@ -30,6 +30,7 @@ const a11y = {
   images: { total: 2, missingAlt: 1 },
   controls: { total: 5, unnamed: 2 },
   landmarks: { main: true, nav: 1 },
+  contrast: { checked: 10, failAA: 3, worst: { ratio: 1.8, text: 'faint', fg: 'rgb(170,170,170)', bg: 'rgb(255,255,255)' } },
 };
 
 // ——— pure: auditFile grades and finds ———
@@ -42,6 +43,8 @@ const areas = new Set(audit.findings.map(f => f.area));
 assert.ok(areas.has('colours') && areas.has('spacing') && areas.has('type'), `findings cover colours/spacing/type (got ${[...areas].join(', ')})`);
 assert.ok(audit.accessibility && audit.accessibility.missingAlt === 1, 'a11y audit sees the missing alt');
 assert.ok(audit.accessibility.unnamedControls === 2, 'a11y audit sees the 2 unnamed controls');
+assert.equal(audit.accessibility.contrastChecked, 10, 'contrast sample count flows into the audit');
+assert.equal(audit.accessibility.contrastFails, 3, 'contrast AA failures flow into the audit');
 assert.match(md, /# Design audit/);
 assert.match(md, /Overall: [A-F]/);
 

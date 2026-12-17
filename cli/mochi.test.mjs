@@ -65,6 +65,8 @@ const parsed = JSON.parse(text('spec.json'));
 assert.equal(parsed.a11y.lang, 'en');
 assert.equal(parsed.a11y.headings.h1Count, 1);
 assert.equal(parsed.a11y.landmarks.main, true);
+assert.ok(parsed.a11y.contrast && Number.isInteger(parsed.a11y.contrast.checked) && parsed.a11y.contrast.checked > 0, 'contrast was measured on real text');
+assert.match(text('AUDIT.md'), /fail WCAG AA/, 'AUDIT.md reports the contrast check');
 assert.equal(parsed.source.ownSite, false);
 assert.ok(Buffer.from(entries.find(e => e.name === 'screenshots/full-1440.png').data).slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'screenshot is a real PNG');
 

@@ -56,12 +56,38 @@ function gatherA11y() {
   const imgs = [...document.querySelectorAll('img')];
   const controls = [...document.querySelectorAll('button, a[href], [role="button"]')];
   const named = c => (c.textContent || '').trim() || c.getAttribute('aria-label') || c.getAttribute('title') || c.querySelector('img[alt]:not([alt=""])');
+
+  // Contrast: sample real text, compare it to its effective background (WCAG AA).
+  const srgb = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const lum = c => 0.2126 * srgb(c.r) + 0.7152 * srgb(c.g) + 0.0722 * srgb(c.b);
+  const parse = s => { const m = /rgba?\(([^)]+)\)/.exec(s || ''); if (!m) return null; const p = m[1].split(',').map(x => parseFloat(x)); return { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; };
+  const effectiveBg = el => { for (let n = el; n; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c && c.a > 0) return c; } return { r: 255, g: 255, b: 255, a: 1 }; };
+  let checked = 0, failAA = 0, worst = null;
+  const textEls = [...document.querySelectorAll('body *')].filter(el => el.children.length === 0 && (el.textContent || '').trim().length >= 3);
+  for (const el of textEls.slice(0, 400)) {
+    const r = el.getBoundingClientRect(); if (!r.width || !r.height) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || parseFloat(cs.opacity) === 0) continue;
+    const fg = parse(cs.color); if (!fg) continue;
+    const bg = effectiveBg(el);
+    const a = fg.a; // flatten any text alpha over the background
+    const fl = { r: fg.r * a + bg.r * (1 - a), g: fg.g * a + bg.g * (1 - a), b: fg.b * a + bg.b * (1 - a) };
+    const l1 = lum(fl), l2 = lum(bg);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const size = parseFloat(cs.fontSize), weight = parseInt(cs.fontWeight, 10) || 400;
+    const large = size >= 24 || (size >= 18.66 && weight >= 700);
+    const threshold = large ? 3 : 4.5;
+    checked++;
+    if (ratio < threshold) { failAA++; if (!worst || ratio < worst.ratio) worst = { ratio: Math.round(ratio * 100) / 100, text: (el.textContent || '').trim().slice(0, 40), fg: cs.color, bg: `rgb(${Math.round(bg.r)}, ${Math.round(bg.g)}, ${Math.round(bg.b)})` }; }
+  }
+
   return {
     lang,
     headings: { h1Count: hs.filter(h => h.level === 1).length, outline: hs.slice(0, 40) },
     images: { total: imgs.length, missingAlt: imgs.filter(i => !i.hasAttribute('alt')).length },
     controls: { total: controls.length, unnamed: controls.filter(c => !named(c)).length },
     landmarks: { main: !!document.querySelector('main, [role="main"]'), nav: document.querySelectorAll('nav, [role="navigation"]').length },
+    contrast: { checked, failAA, worst },
   };
 }
 
