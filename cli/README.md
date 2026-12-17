@@ -30,7 +30,8 @@ Options:
 | --- | --- |
 | `-o, --out <file>` | where to write the `.zip` (default: `rebuild-<host>-<date>.zip`) |
 | `--own` | your own site — skip the placeholder-branding note |
-| `--widths <list>` | screenshot widths, comma-separated (default: `1440,1024,768,390`) |
+| `--widths <list>` | screenshot widths, comma-separated (scan default: `1440,1024,768,390`; crawl default: `1440`) |
+| `--cap <n>` | **crawl only** — how many pages to scan (default: 10, max: 25) |
 | `--timeout <seconds>` | page-load timeout (default: 45) |
 | `--headful` | show the browser (default: headless) |
 
@@ -39,6 +40,25 @@ Example:
 ```bash
 node cli/mochi.mjs scan https://example.com -o kit.zip --own --widths 1440,768
 ```
+
+## Whole-site crawl
+
+```bash
+node cli/mochi.mjs crawl https://example.com --cap 12
+```
+
+`crawl` scans a whole site in one go and writes **one combined kit**: a shared
+`tokens.css` and `DESIGN-SYSTEM.md`, a per-page `A11Y.md`, and `pages/<slug>/`
+with each page's screenshot(s). `PROMPT.md` tells an agent to rebuild the site
+with one shared layout and per-page content.
+
+It discovers pages the same careful way the browser extension does, and
+**follows links only — it never clicks, types or submits**:
+
+- same-origin links on the start page, plus the site's own `sitemap.xml`;
+- `robots.txt` is respected;
+- login / logout / cart / checkout / account / admin pages and file links are skipped;
+- the page count is capped (`--cap`, default 10, hard max 25).
 
 ## MCP server
 
@@ -82,8 +102,9 @@ your `PATH` and can be used in place of `node .../cli/mcp.mjs`.)
 
 ```bash
 node cli/mochi.test.mjs   # CLI: colour/token shaping + end-to-end scan of the fixture
-node cli/mcp.test.mjs      # MCP: handshake + tools/list + tools/call scanning the fixture
+node cli/crawl.test.mjs   # crawl: planning + end-to-end crawl of the 3-page fixture site
+node cli/mcp.test.mjs     # MCP: handshake + tools/list + tools/call scanning the fixture
 ```
 
-Both scan the repo's own `test/deep-scan/landing.html` fixture and assert the
-produced kit. `npm test` (in `cli/`) runs the two.
+They scan the repo's own `test/deep-scan/` fixtures and assert the produced
+kit. `npm test` (in `cli/`) runs all three.
