@@ -16,6 +16,7 @@ const require = createRequire(import.meta.url);
 globalThis.Mochi = globalThis.Mochi || { deepScan: { addPhase() {}, writers: [] } };
 const { detect: detectDesignSystem } = require('../src/deep-scan/design-system.js');
 const zip = require('../src/deep-scan/zip.js');
+const { buildAudit, auditMd } = require('../src/deep-scan/audit.js');
 
 // ——— colour helpers (CLI side; the page hands us rgb()/rgba() strings) ———
 export function rgbToHex(str) {
@@ -112,7 +113,7 @@ function promptMd(spec) {
     own ? '' : '4. Use **placeholder branding** — do not reproduce the original logos, names, photos or copy.',
     '',
     '## Files',
-    '- `tokens.css` — design tokens. `DESIGN-SYSTEM.md` — the framework detection. `A11Y.md` — the accessibility pass. `spec.json` — everything, machine-readable. `screenshots/` — the page at 1440/1024/768/390 px.',
+    '- `tokens.css` — design tokens. `DESIGN-SYSTEM.md` — the framework detection. `AUDIT.md` — a design-consistency + a11y grade with ranked things to tighten. `A11Y.md` — the accessibility pass. `spec.json` — everything, machine-readable. `screenshots/` — the page at 1440/1024/768/390 px.',
     '',
   ].filter(l => l !== '');
   return out.join('\n') + '\n';
@@ -122,10 +123,43 @@ function readmeMd(spec) {
   return [
     `# Rebuild kit — ${spec.source.host}`, '',
     `Made by **Mochi CLI** (quick scan) on ${spec.source.scannedAt}.`, '',
-    'Start with **PROMPT.md**, then **tokens.css** and the **screenshots/**. `DESIGN-SYSTEM.md`, `A11Y.md` and `spec.json` have the details.', '',
+    'Start with **PROMPT.md**, then **tokens.css** and the **screenshots/**. `DESIGN-SYSTEM.md`, `AUDIT.md`, `A11Y.md` and `spec.json` have the details.', '',
     `Viewport: ${spec.source.viewport.width}×${spec.source.viewport.height}. Design system: ${spec.designSystem.primary || 'none detected (custom CSS)'}.`, '',
     'The full deep scan (components, states, motion, scroll) is the Mochi browser extension.', '',
   ].join('\n') + '\n';
+}
+
+// ——— design audit (reuses the extension's own audit.js) ———
+// audit.js reads a deep-scan spec shape; reshape the CLI's lighter tokens/a11y
+// into what its pure buildAudit()/auditMd() expect. a11y may be null (the
+// site-level audit judges design consistency only; per-page a11y is in A11Y.md).
+function auditSpec(tokens, a11y, ownSite) {
+  return {
+    source: { ownSite: !!ownSite },
+    tokens: {
+      colors: {
+        backgrounds: (tokens.colors.backgrounds || []).map(v => ({ value: v })),
+        text: (tokens.colors.text || []).map(v => ({ value: v })),
+      },
+      typography: tokens.typography,   // scale: [{ size }]
+      spacing: tokens.spacing,         // { base, scale: [n] }
+      radius: tokens.radius, shadows: tokens.shadows,
+    },
+    a11y: a11y ? {
+      issues: [],
+      images: { missingAlt: a11y.images.missingAlt },
+      controls: { unnamed: Array(a11y.controls.unnamed || 0).fill(1), positiveTabindex: [] },
+      headings: { h1Count: a11y.headings.h1Count },
+      landmarks: { mainCount: a11y.landmarks.main ? 1 : 0 },
+      document: { lang: a11y.lang },
+      // contrast isn't measured by the CLI quick scan — left absent (not judged).
+    } : null,
+  };
+}
+export function auditFile(tokens, a11y, ownSite) {
+  const spec = auditSpec(tokens, a11y, ownSite);
+  const audit = buildAudit(spec);
+  return { audit, md: auditMd(audit, spec) };
 }
 
 // ——— gather result → the spec (shared by the CLI and the MCP server) ———
@@ -141,11 +175,14 @@ export function assembleSpec(g) {
 
 // ——— assemble every file, then the zip bytes ———
 export function buildKit(spec, screenshots) {
+  const { audit, md: auditText } = auditFile(spec.tokens, spec.a11y, spec.source.ownSite);
+  spec.audit = audit; // carried into spec.json
   const files = [
     { name: 'PROMPT.md', data: promptMd(spec) },
     { name: 'README.md', data: readmeMd(spec) },
     { name: 'tokens.css', data: tokensCss(spec.tokens) },
     { name: 'DESIGN-SYSTEM.md', data: designSystemMd(spec.designSystem) },
+    { name: 'AUDIT.md', data: auditText },
     { name: 'A11Y.md', data: a11yMd(spec.a11y) },
     { name: 'spec.json', data: JSON.stringify(spec, null, 2) },
     ...screenshots.map(s => ({ name: `screenshots/${s.name}`, data: s.data })),
@@ -213,7 +250,7 @@ function sitePromptMd(site) {
     '',
     '## Pages', list, '',
     '## Files',
-    '- `tokens.css` — site-wide design tokens. `DESIGN-SYSTEM.md` — the framework detection. `A11Y.md` — the per-page accessibility pass. `spec.json` — everything, machine-readable. `pages/<slug>/` — each page\'s screenshots.',
+    '- `tokens.css` — site-wide design tokens. `DESIGN-SYSTEM.md` — the framework detection. `AUDIT.md` — a site-wide design-consistency grade with ranked things to tighten. `A11Y.md` — the per-page accessibility pass. `spec.json` — everything, machine-readable. `pages/<slug>/` — each page\'s screenshots.',
     '',
   ].filter(l => l !== '');
   return out.join('\n') + '\n';
@@ -234,7 +271,7 @@ function siteReadmeMd(site) {
   return [
     `# Rebuild kit — ${site.host} (whole site)`, '',
     `Made by **Mochi CLI** (whole-site crawl) on ${site.scannedAt}. ${site.pages.length} page(s) scanned of ${site.plan.found} found.`, '',
-    'Start with **PROMPT.md**, then **tokens.css** and the per-page **pages/<slug>/** screenshots. `DESIGN-SYSTEM.md`, `A11Y.md` and `spec.json` have the details.', '',
+    'Start with **PROMPT.md**, then **tokens.css** and the per-page **pages/<slug>/** screenshots. `DESIGN-SYSTEM.md`, `AUDIT.md`, `A11Y.md` and `spec.json` have the details.', '',
     `Design system: ${site.designSystem.primary || 'none detected (custom CSS)'}.`, '',
     'It followed links only — it never clicked, typed or submitted. The full deep scan (components, states, motion, scroll) is the Mochi browser extension.', '',
   ].join('\n') + '\n';
@@ -253,10 +290,13 @@ export function buildCrawlKit(crawl) {
   }));
   const tokens = shapeTokens(mergeRawTokens(crawl.pages));
   const designSystem = siteDesignSystem(crawl.pages);
+  // Site audit: design consistency over the merged, site-wide tokens (per-page
+  // accessibility stays in A11Y.md, so a11y is left out of the site grade here).
+  const { audit, md: auditText } = auditFile(tokens, null, crawl.ownSite);
   const site = {
     tool: 'mochi-cli-crawl', host: crawl.host, start: crawl.start,
     scannedAt: crawl.scannedAt, ms: crawl.ms, plan: crawl.plan, ownSite: crawl.ownSite,
-    designSystem, tokens,
+    designSystem, tokens, audit,
     pages: pages.map(({ _screens, ...keep }) => keep),
   };
   const files = [
@@ -264,6 +304,7 @@ export function buildCrawlKit(crawl) {
     { name: 'README.md', data: siteReadmeMd(site) },
     { name: 'tokens.css', data: tokensCss(tokens) },
     { name: 'DESIGN-SYSTEM.md', data: designSystemMd(designSystem) },
+    { name: 'AUDIT.md', data: auditText },
     { name: 'A11Y.md', data: siteA11yMd({ pages }) },
     { name: 'spec.json', data: JSON.stringify(site, null, 2) },
     ...pages.flatMap(p => p._screens.map(s => ({ name: `pages/${p.slug}/${s.name}`, data: s.data }))),

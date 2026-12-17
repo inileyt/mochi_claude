@@ -52,7 +52,7 @@ const { bytes } = buildKit(spec, g.screenshots);
 
 const entries = zip.read(bytes);
 const names = entries.map(e => e.name);
-for (const must of ['PROMPT.md', 'README.md', 'tokens.css', 'DESIGN-SYSTEM.md', 'A11Y.md', 'spec.json', 'screenshots/full-1440.png', 'screenshots/full-768.png']) {
+for (const must of ['PROMPT.md', 'README.md', 'tokens.css', 'DESIGN-SYSTEM.md', 'AUDIT.md', 'A11Y.md', 'spec.json', 'screenshots/full-1440.png', 'screenshots/full-768.png']) {
   assert.ok(names.includes(must), `kit missing ${must} (have: ${names.join(', ')})`);
 }
 const text = n => Buffer.from(entries.find(e => e.name === n).data).toString('utf8');
