@@ -91,6 +91,71 @@ function gatherA11y() {
   };
 }
 
+function gatherComponents() {
+  const vis = el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false; const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity) !== 0; };
+  const hasBg = cs => cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent';
+  const hasBorder = cs => parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== 'none';
+  // A curated set of CSS props (kebab-case, so they drop straight into a rule).
+  const curated = cs => {
+    const s = {};
+    if (hasBg(cs)) s['background-color'] = cs.backgroundColor;
+    if (cs.color) s['color'] = cs.color;
+    if (hasBorder(cs)) s['border'] = `${cs.borderTopWidth} ${cs.borderTopStyle} ${cs.borderTopColor}`;
+    if (cs.borderTopLeftRadius && cs.borderTopLeftRadius !== '0px') s['border-radius'] = cs.borderTopLeftRadius;
+    if (cs.padding && cs.padding !== '0px') s['padding'] = cs.padding;
+    if (cs.fontSize) s['font-size'] = cs.fontSize;
+    if (cs.fontWeight && cs.fontWeight !== '400' && cs.fontWeight !== 'normal') s['font-weight'] = cs.fontWeight;
+    return s;
+  };
+  const seen = new Map(); // signature → { comp, count }
+  const bump = (sig, comp) => { const e = seen.get(sig); if (e) e.count++; else seen.set(sig, { comp, count: 1 }); };
+
+  // Buttons: real <button>, role=button, .btn/.button anchors, submit/button inputs.
+  const btns = new Set();
+  document.querySelectorAll('button, [role="button"], a[class*="btn" i], a[class*="button" i], input[type="submit"], input[type="button"]').forEach(el => btns.add(el));
+  for (const el of btns) {
+    if (!vis(el)) continue;
+    const cs = getComputedStyle(el);
+    const variant = hasBg(cs) ? 'primary' : hasBorder(cs) ? 'secondary' : (el.tagName === 'A' ? 'link' : 'ghost');
+    const fs = parseFloat(cs.fontSize) || 16;
+    const size = fs >= 18 ? 'large' : fs <= 12.5 ? 'small' : 'medium';
+    const styles = curated(cs);
+    bump(`button|${variant}|${size}|${styles['background-color'] || ''}|${styles['color'] || ''}`,
+      { type: 'button', variant, size: { name: size }, text: (el.textContent || '').trim().slice(0, 40) || null, styles });
+  }
+
+  // Text inputs / textareas / selects → one <Field>.
+  for (const el of document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]), textarea, select')) {
+    if (!vis(el)) continue;
+    const styles = curated(getComputedStyle(el));
+    bump(`input|${styles['background-color'] || ''}|${styles['border'] || ''}|${styles['border-radius'] || ''}`,
+      { type: 'input', text: el.getAttribute('placeholder') || null, styles });
+  }
+
+  // Repeated "cards": a boxed, rounded container whose tag.class appears ≥2 times.
+  const groups = new Map();
+  for (const el of document.querySelectorAll('body *')) {
+    if (!vis(el) || el.children.length < 1) continue;
+    const cs = getComputedStyle(el);
+    const boxed = hasBorder(cs) || cs.boxShadow !== 'none';
+    const rounded = cs.borderTopLeftRadius && cs.borderTopLeftRadius !== '0px';
+    if (!(boxed && rounded)) continue;
+    const cls = (typeof el.className === 'string' && el.className.trim()) ? el.className.trim().split(/\s+/)[0] : '';
+    const key = `${el.tagName.toLowerCase()}.${cls}`;
+    (groups.get(key) || groups.set(key, []).get(key)).push(el);
+  }
+  for (const [key, els] of groups) {
+    if (els.length < 2) continue;
+    const name = key.split('.')[1] || 'card';
+    seen.set(`repeated|${name}`, { comp: { type: 'repeated', name, text: null, styles: curated(getComputedStyle(els[0])) }, count: els.length });
+  }
+
+  const out = [];
+  let i = 0;
+  for (const { comp, count } of seen.values()) { comp.count = count; comp.id = 'c' + (i++); out.push(comp); if (out.length >= 24) break; }
+  return out;
+}
+
 function gatherLinks() {
   // Every same-origin <a href> on the page, absolute. Node decides which to keep.
   const origin = location.origin;
@@ -127,6 +192,7 @@ export async function scanPage(page, url, opts = {}) {
   const dsSignals = await page.evaluate(() => window.Mochi.deepDesignSystem.gather());
   const rawTokens = await page.evaluate(gatherTokens);
   const a11y = await page.evaluate(gatherA11y);
+  const components = await page.evaluate(gatherComponents);
   const links = await page.evaluate(gatherLinks);
   const title = await page.title();
 
@@ -140,7 +206,7 @@ export async function scanPage(page, url, opts = {}) {
   return {
     title,
     source: { url, host: hostOf(url), viewport: { width: widths[0], height: 900 }, ownSite: !!opts.own, scannedAt: new Date().toISOString(), ms: Date.now() - t0 },
-    dsSignals, rawTokens, a11y, links, screenshots,
+    dsSignals, rawTokens, a11y, components, links, screenshots,
   };
 }
 

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { rgbToHex, shapeTokens, detectDesignSystem, buildKit } from './kit.mjs';
+import { rgbToHex, shapeTokens, detectDesignSystem, assembleSpec, buildKit } from './kit.mjs';
 import { scanUrl } from './gather.mjs';
 
 const require = createRequire(import.meta.url);
@@ -43,11 +43,7 @@ assert.equal(detectDesignSystem({}).primary, null);
 // ——— end to end: scan the repo's own fixture, check the kit ———
 const fixture = new URL('../test/deep-scan/landing.html', import.meta.url).href;
 const g = await scanUrl(fixture, { widths: [1440, 768] });
-const spec = {
-  tool: 'mochi-cli', title: g.title, source: g.source,
-  designSystem: detectDesignSystem(g.dsSignals), tokens: shapeTokens(g.rawTokens),
-  a11y: g.a11y, screenshots: g.screenshots.map(s => s.name),
-};
+const spec = assembleSpec(g);
 const { bytes } = buildKit(spec, g.screenshots);
 
 const entries = zip.read(bytes);
@@ -67,6 +63,11 @@ assert.equal(parsed.a11y.headings.h1Count, 1);
 assert.equal(parsed.a11y.landmarks.main, true);
 assert.ok(parsed.a11y.contrast && Number.isInteger(parsed.a11y.contrast.checked) && parsed.a11y.contrast.checked > 0, 'contrast was measured on real text');
 assert.match(text('AUDIT.md'), /fail WCAG AA/, 'AUDIT.md reports the contrast check');
+// components detected on the rich fixture → component code in the kit
+assert.ok(names.includes('components.css') && names.includes('components.jsx'), 'component code files are in the kit');
+assert.ok(parsed.components.length > 0, 'components were detected and carried into spec.json');
+assert.match(text('components.css'), /\.btn-primary[\w-]*\s*\{/, 'a primary button class was generated');
+assert.match(text('components.jsx'), /export function Button\(/, 'the JSX <Button> was generated');
 assert.equal(parsed.source.ownSite, false);
 assert.ok(Buffer.from(entries.find(e => e.name === 'screenshots/full-1440.png').data).slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), 'screenshot is a real PNG');
 

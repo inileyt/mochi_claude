@@ -69,8 +69,12 @@ assert.match(text('tokens.css'), /--color-\w+: #5b4cf0/, 'the brand colour is ca
 assert.match(text('PROMPT.md'), /whole-site/i, 'prompt is the site prompt');
 assert.match(text('PROMPT.md'), /shared layout/i, 'prompt tells it to share a layout');
 assert.match(text('A11Y.md'), /per page/i, 'a11y is per page');
+// the site-wide component library (the fixture's .btn anchor → a button)
+assert.ok(names.includes('components.css') && names.includes('components.jsx'), 'site-wide component code is in the kit');
+assert.match(text('components.css'), /\.btn[\w-]*\s*\{/, 'a button class was generated for the site');
 const parsed = JSON.parse(text('spec.json'));
 assert.equal(parsed.tool, 'mochi-cli-crawl');
+assert.ok(Array.isArray(parsed.components) && parsed.components.length > 0, 'site components listed in spec.json');
 assert.ok(parsed.pages.every(p => p.slug && p.url), 'every page has a slug and url');
 assert.ok(Buffer.from(bytes.slice(0, 2)).equals(Buffer.from([0x50, 0x4b])), 'valid zip (PK magic)');
 

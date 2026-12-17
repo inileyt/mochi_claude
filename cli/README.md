@@ -9,6 +9,7 @@ extension's deep scan. It gives you:
 
 - **Screenshots** at four widths (1440 / 1024 / 768 / 390 px)
 - **`tokens.css`** — measured colours, fonts, spacing and radii, plus the page's own CSS variables
+- **`components.css` / `components.html` / `components.jsx`** — the detected components (buttons and their variants/sizes, inputs, repeated cards) as ready code: one self-contained CSS class each (wired to the `tokens.css` variables), a preview page, and React components — reusing the extension's own generators. Written when any components are found.
 - **`DESIGN-SYSTEM.md`** — which CSS framework the page uses (Tailwind, Bootstrap, MUI, shadcn/ui…), reusing the extension's own detector
 - **`AUDIT.md`** — a design-consistency + accessibility grade with ranked, concrete things to tighten (near-duplicate colours, off-grid spacing, unnamed controls…), reusing the extension's own audit
 - **`A11Y.md`** — a quick accessibility pass (lang, heading outline, missing `alt`, unnamed controls, landmarks, and text-contrast against WCAG AA)
@@ -108,11 +109,12 @@ your `PATH` and can be used in place of `node .../cli/mcp.mjs`.)
 ## Test
 
 ```bash
-node cli/mochi.test.mjs   # CLI: colour/token shaping + end-to-end scan of the fixture
-node cli/crawl.test.mjs   # crawl: planning + end-to-end crawl of the 3-page fixture site
-node cli/audit.test.mjs   # audit: grading + findings + AUDIT.md in the kit (pure, no browser)
-node cli/mcp.test.mjs     # MCP: handshake + tools/list + tools/call scanning the fixture
+node cli/mochi.test.mjs       # CLI: colour/token shaping + end-to-end scan of the fixture
+node cli/crawl.test.mjs       # crawl: planning + end-to-end crawl of the 3-page fixture site
+node cli/audit.test.mjs       # audit: grading + findings + AUDIT.md in the kit (pure)
+node cli/component.test.mjs   # components: components.css/.html/.jsx in the kit (pure)
+node cli/mcp.test.mjs         # MCP: handshake + tools/list + tools/call scanning the fixture
 ```
 
 They scan the repo's own `test/deep-scan/` fixtures and assert the produced
-kit. `npm test` (in `cli/`) runs all four.
+kit. `npm test` (in `cli/`) runs all five.
