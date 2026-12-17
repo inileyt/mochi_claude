@@ -17,6 +17,9 @@ globalThis.Mochi = globalThis.Mochi || { deepScan: { addPhase() {}, writers: [] 
 const { detect: detectDesignSystem } = require('../src/deep-scan/design-system.js');
 const zip = require('../src/deep-scan/zip.js');
 const { buildAudit, auditMd } = require('../src/deep-scan/audit.js');
+// Component code: reuse the extension's own generators (code.js loads before jsx.js).
+const { componentsCss, componentsHtml, classFor, uniqueComponents } = require('../src/deep-scan/code.js');
+const { componentsJsx } = require('../src/deep-scan/jsx.js');
 
 // ——— colour helpers (CLI side; the page hands us rgb()/rgba() strings) ———
 export function rgbToHex(str) {
@@ -111,12 +114,13 @@ function promptMd(spec) {
     '',
     '## Steps',
     '1. Start from `tokens.css` — the measured colours, fonts, spacing and radii.',
-    '2. Lay the page out to match `screenshots/full-1440.png`, then check `full-1024/768/390.png` and make it responsive.',
-    '3. Keep the semantics in `A11Y.md` (one `<main>`, a sensible heading outline, `alt` on images, names on icon controls, `lang` on `<html>`) and fix the issues it lists.',
-    own ? '' : '4. Use **placeholder branding** — do not reproduce the original logos, names, photos or copy.',
+    '2. Reuse `components.css` / `components.jsx` where present — the detected buttons, inputs and cards as ready code (classes wired to the tokens).',
+    '3. Lay the page out to match `screenshots/full-1440.png`, then check `full-1024/768/390.png` and make it responsive.',
+    '4. Keep the semantics in `A11Y.md` (one `<main>`, a sensible heading outline, `alt` on images, names on icon controls, `lang` on `<html>`) and fix the issues it lists.',
+    own ? '' : '5. Use **placeholder branding** — do not reproduce the original logos, names, photos or copy.',
     '',
     '## Files',
-    '- `tokens.css` — design tokens. `DESIGN-SYSTEM.md` — the framework detection. `AUDIT.md` — a design-consistency + a11y grade with ranked things to tighten. `A11Y.md` — the accessibility pass. `spec.json` — everything, machine-readable. `screenshots/` — the page at 1440/1024/768/390 px.',
+    '- `tokens.css` — design tokens. `components.css` / `components.html` / `components.jsx` — the detected components as code (when any were found). `DESIGN-SYSTEM.md` — the framework detection. `AUDIT.md` — a design-consistency + a11y grade with ranked things to tighten. `A11Y.md` — the accessibility pass. `spec.json` — everything, machine-readable. `screenshots/` — the page at 1440/1024/768/390 px.',
     '',
   ].filter(l => l !== '');
   return out.join('\n') + '\n';
@@ -165,13 +169,41 @@ export function auditFile(tokens, a11y, ownSite) {
   return { audit, md: auditMd(audit, spec) };
 }
 
+// ——— component code (reuses the extension's code.js / jsx.js) ———
+// Map a component's measured style values onto var(--…) tokens where the kit
+// has one, so the generated CSS reads from tokens.css instead of hard-coding.
+function tokenizeComponent(c, tokens) {
+  const val2var = {};
+  for (const [name, v] of Object.entries(tokens.customProperties || {})) { const hex = rgbToHex(v); if (hex) val2var[hex] = `var(${name})`; }
+  for (const r of tokens.colors.roles || []) if (!val2var[r.hex]) val2var[r.hex] = `var(--color-${r.role})`;
+  const radiusVar = {}; (tokens.radius || []).slice(0, 3).forEach((r, i) => { radiusVar[r] = `var(--radius-${i + 1})`; });
+  const tk = {};
+  for (const [k, v] of Object.entries(c.styles || {})) {
+    if (k === 'background-color' || k === 'color') { const hex = rgbToHex(v); if (hex && val2var[hex]) tk[k] = val2var[hex]; }
+    else if (k === 'border-radius' && radiusVar[v]) tk[k] = radiusVar[v];
+  }
+  return { ...c, tokens: tk };
+}
+// Build components.css / .html / .jsx from a component list, or [] if none.
+function componentFiles(components, source) {
+  if (!components || !components.length) return [];
+  const scan = { spec: { source, components, states: { interactive: [] } } };
+  return [
+    { name: 'components.css', data: componentsCss(scan) },
+    { name: 'components.html', data: componentsHtml(scan) },
+    { name: 'components.jsx', data: componentsJsx(scan) },
+  ];
+}
+
 // ——— gather result → the spec (shared by the CLI and the MCP server) ———
 export function assembleSpec(g) {
+  const tokens = shapeTokens(g.rawTokens);
   return {
     tool: 'mochi-cli', title: g.title, source: g.source,
     designSystem: detectDesignSystem(g.dsSignals),
-    tokens: shapeTokens(g.rawTokens),
+    tokens,
     a11y: g.a11y,
+    components: (g.components || []).map(c => tokenizeComponent(c, tokens)),
     screenshots: g.screenshots.map(s => s.name),
   };
 }
@@ -187,6 +219,7 @@ export function buildKit(spec, screenshots) {
     { name: 'DESIGN-SYSTEM.md', data: designSystemMd(spec.designSystem) },
     { name: 'AUDIT.md', data: auditText },
     { name: 'A11Y.md', data: a11yMd(spec.a11y) },
+    ...componentFiles(spec.components, spec.source),
     { name: 'spec.json', data: JSON.stringify(spec, null, 2) },
     ...screenshots.map(s => ({ name: `screenshots/${s.name}`, data: s.data })),
   ];
@@ -245,7 +278,7 @@ function sitePromptMd(site) {
     ...(ds.detected.some(d => d.confidence === 'high') ? [`- **Design system detected: ${ds.primary}.** ${ds.note} Build the whole site with it.`] : ['- Semantic HTML + CSS, shared across pages (start from `tokens.css`). Add a framework only if you recognise one in the screenshots.']),
     '',
     '## Steps',
-    '1. Set up one **shared layout** (header, nav, footer) and shared `tokens.css` — the measured, site-wide colours, fonts, spacing and radii.',
+    '1. Set up one **shared layout** (header, nav, footer) and shared `tokens.css` — the measured, site-wide colours, fonts, spacing and radii. Reuse `components.css` / `components.jsx` where present (the site-wide buttons, inputs and cards as code).',
     '2. Build each page under `pages/<slug>/` to match its screenshot(s); make each responsive.',
     '3. Wire up routing between the pages (the folders below map to the site\'s URLs).',
     '4. Keep the semantics in each page\'s `A11Y.md` section and fix the issues listed.',
@@ -296,10 +329,18 @@ export function buildCrawlKit(crawl) {
   // Site audit: design consistency over the merged, site-wide tokens (per-page
   // accessibility stays in A11Y.md, so a11y is left out of the site grade here).
   const { audit, md: auditText } = auditFile(tokens, null, crawl.ownSite);
+  // Site-wide component library: every page's components, tokenised against the
+  // merged tokens, deduplicated by class name (the code.js way) into one set.
+  const source = { ownSite: crawl.ownSite };
+  let ci = 0;
+  const allComponents = crawl.pages.flatMap(p => (p.components || []).map(c => ({ ...tokenizeComponent(c, tokens), id: 'c' + (ci++) })));
+  const siteComponents = uniqueComponents({ spec: { components: allComponents } });
+  const comps = componentFiles(siteComponents, source);
   const site = {
     tool: 'mochi-cli-crawl', host: crawl.host, start: crawl.start,
     scannedAt: crawl.scannedAt, ms: crawl.ms, plan: crawl.plan, ownSite: crawl.ownSite,
     designSystem, tokens, audit,
+    components: siteComponents.map(c => ({ class: classFor(c), type: c.type, variant: c.variant, count: c.count })),
     pages: pages.map(({ _screens, ...keep }) => keep),
   };
   const files = [
@@ -309,6 +350,7 @@ export function buildCrawlKit(crawl) {
     { name: 'DESIGN-SYSTEM.md', data: designSystemMd(designSystem) },
     { name: 'AUDIT.md', data: auditText },
     { name: 'A11Y.md', data: siteA11yMd({ pages }) },
+    ...comps,
     { name: 'spec.json', data: JSON.stringify(site, null, 2) },
     ...pages.flatMap(p => p._screens.map(s => ({ name: `pages/${p.slug}/${s.name}`, data: s.data }))),
   ];
