@@ -18,7 +18,8 @@
 import { writeFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { scanUrl } from './gather.mjs';
-import { assembleSpec, buildKit } from './kit.mjs';
+import { crawlSite } from './crawl.mjs';
+import { assembleSpec, buildKit, buildCrawlKit } from './kit.mjs';
 
 const PROTOCOL_VERSION = '2024-11-05';
 const SERVER_INFO = { name: 'mochi', version: '0.1.0' };
@@ -42,19 +43,51 @@ const TOOLS = [{
     },
     required: ['url'],
   },
+}, {
+  name: 'mochi_crawl',
+  description:
+    'Crawl a whole site and write one combined rebuild kit (a .zip: a shared tokens.css and ' +
+    'DESIGN-SYSTEM.md, a per-page A11Y.md, pages/<slug>/ screenshots, a site-level PROMPT.md ' +
+    'and spec.json). Follows same-origin links on the start page plus the sitemap, respects ' +
+    'robots.txt, skips login/cart/checkout/account/admin and file links, and caps the page ' +
+    'count. Follows links only: it never clicks, types or submits. Use this instead of ' +
+    'mochi_scan when the whole site is wanted, not one page.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      url: { type: 'string', description: 'The start page (http://, https:// or file://). The crawl stays on its site.' },
+      out: { type: 'string', description: 'Where to write the .zip. Default: rebuild-site-<host>-<date>.zip in the current directory.' },
+      own: { type: 'boolean', description: 'Set when it is your own site, so the kit keeps the original content instead of the placeholder-branding note. Default false.' },
+      widths: { type: 'array', items: { type: 'number' }, description: 'Screenshot widths in px. Default [1440] (a crawl is many pages).' },
+      cap: { type: 'number', description: 'How many pages to scan. Default 10, hard max 25.' },
+    },
+    required: ['url'],
+  },
 }];
 
 function slug(host) { return String(host || 'page').replace(/^www\./, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase().slice(0, 40) || 'page'; }
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-// ——— the one tool ———
+const isUrl = u => typeof u === 'string' && (/^https?:\/\//i.test(u) || /^file:\/\//i.test(u));
+const widthsOf = (args, dflt) => (Array.isArray(args.widths) && args.widths.length ? args.widths.map(n => parseInt(n, 10)).filter(Boolean) : dflt);
+
+// ——— the tools ———
+function kitResult(out, bytes, files, summary) {
+  const prompt = files.find(f => f.name === 'PROMPT.md').data;
+  const tokens = files.find(f => f.name === 'tokens.css').data;
+  return {
+    content: [
+      { type: 'text', text: summary },
+      { type: 'text', text: '\n--- PROMPT.md ---\n\n' + prompt },
+      { type: 'text', text: '\n--- tokens.css ---\n\n' + tokens },
+    ],
+  };
+}
+
 async function runScan(args) {
   const url = args && args.url;
-  if (!url || typeof url !== 'string') throw new Error('`url` is required.');
-  if (!/^https?:\/\//i.test(url) && !/^file:\/\//i.test(url)) throw new Error('`url` must start with http://, https:// or file://');
-  const widths = Array.isArray(args.widths) && args.widths.length
-    ? args.widths.map(n => parseInt(n, 10)).filter(Boolean)
-    : [1440, 1024, 768, 390];
+  if (!isUrl(url)) throw new Error('`url` is required and must start with http://, https:// or file://');
+  const widths = widthsOf(args, [1440, 1024, 768, 390]);
 
   log(`Scanning ${url} …`);
   const g = await scanUrl(url, { own: !!args.own, widths });
@@ -71,15 +104,31 @@ async function runScan(args) {
     `Scanned in ${g.source.ms} ms.\n\n` +
     `The .zip has: ${files.map(f => f.name).join(', ')}.\n` +
     `PROMPT.md is the instruction to rebuild the page; tokens.css has the measured design tokens. Both are inlined below.`;
-  const prompt = files.find(f => f.name === 'PROMPT.md').data;
-  const tokens = files.find(f => f.name === 'tokens.css').data;
-  return {
-    content: [
-      { type: 'text', text: summary },
-      { type: 'text', text: '\n--- PROMPT.md ---\n\n' + prompt },
-      { type: 'text', text: '\n--- tokens.css ---\n\n' + tokens },
-    ],
-  };
+  return kitResult(out, bytes, files, summary);
+}
+
+async function runCrawl(args) {
+  const url = args && args.url;
+  if (!isUrl(url)) throw new Error('`url` is required and must start with http://, https:// or file://');
+  const widths = widthsOf(args, undefined); // crawlSite defaults to [1440]
+
+  log(`Crawling ${url} (following links only) …`);
+  const crawl = await crawlSite(url, {
+    own: !!args.own, widths, cap: args.cap,
+    onProgress: e => { if (e.phase === 'page') log(`  → ${e.url}`); else if (e.phase === 'skip') log(`  ✗ ${e.url} (${e.error})`); },
+  });
+  const { files, bytes, site } = buildCrawlKit(crawl);
+  const out = args.out || `rebuild-site-${slug(crawl.host)}-${today()}.zip`;
+  await writeFile(out, bytes);
+
+  const ds = site.designSystem.primary || 'none detected (custom CSS)';
+  const summary =
+    `Wrote ${out} (${(bytes.length / 1024).toFixed(0)} KB) from ${url}.\n` +
+    `Crawled ${site.pages.length} page(s) of ${crawl.plan.found} found: ${site.pages.map(p => p.url).join(', ')}.\n` +
+    `Design system: ${ds}. ${site.tokens.colors.roles.length} site-wide colour roles. Crawled in ${crawl.ms} ms.\n\n` +
+    `The .zip has one shared layout, shared tokens.css, a per-page A11Y.md and pages/<slug>/ screenshots.\n` +
+    `PROMPT.md (how to rebuild the whole site) and tokens.css are inlined below.`;
+  return kitResult(out, bytes, files, summary);
 }
 
 // ——— JSON-RPC plumbing (stdio, newline-delimited) ———
@@ -108,13 +157,13 @@ async function handle(msg) {
         return;
       case 'tools/call': {
         const name = params && params.name;
-        if (name !== 'mochi_scan') { fail(id, -32602, `Unknown tool: ${name}`); return; }
+        const run = name === 'mochi_scan' ? runScan : name === 'mochi_crawl' ? runCrawl : null;
+        if (!run) { fail(id, -32602, `Unknown tool: ${name}`); return; }
         try {
-          const result = await runScan((params && params.arguments) || {});
-          reply(id, result);
+          reply(id, await run((params && params.arguments) || {}));
         } catch (err) {
           // Tool-level failure: report inside the result, not as a protocol error.
-          reply(id, { content: [{ type: 'text', text: `Scan failed: ${err.message}` }], isError: true });
+          reply(id, { content: [{ type: 'text', text: `${name} failed: ${err.message}` }], isError: true });
         }
         return;
       }
