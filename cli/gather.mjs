@@ -65,40 +65,69 @@ function gatherA11y() {
   };
 }
 
-export async function scanUrl(url, opts = {}) {
+function gatherLinks() {
+  // Every same-origin <a href> on the page, absolute. Node decides which to keep.
+  const origin = location.origin;
+  const out = new Set();
+  for (const a of document.querySelectorAll('a[href]')) {
+    const raw = a.getAttribute('href');
+    if (!raw) continue;
+    try { const u = new URL(raw, location.href); if (u.origin === origin) out.add(u.href); } catch { /* ignore */ }
+  }
+  return [...out];
+}
+
+// Launch a browser and give the design-system gather() its harness stub via an
+// init script that runs on every navigation (so one context serves a crawl).
+export async function launchBrowser(opts = {}) {
+  return chromium.launch({ headless: opts.headful ? false : true });
+}
+export async function newScanContext(browser, firstWidth) {
+  const context = await browser.newContext({ viewport: { width: firstWidth, height: 900 }, deviceScaleFactor: 1 });
+  await context.addInitScript(() => { window.Mochi = { deepScan: { addPhase() {}, writers: [] } }; });
+  return context;
+}
+
+// Scan one already-open page: navigate, read signals, screenshot. No browser
+// lifecycle here, so a crawl can reuse one context across many pages.
+export async function scanPage(page, url, opts = {}) {
   const t0 = Date.now();
   const widths = opts.widths || WIDTHS;
-  const browser = await chromium.launch({ headless: opts.headful ? false : true });
+  const resp = await page.goto(url, { waitUntil: 'load', timeout: opts.timeout || 45000 });
+  if (resp && !resp.ok() && resp.status() >= 400) throw new Error(`the page returned HTTP ${resp.status()}`);
+  await page.waitForTimeout(opts.settle || 1200); // let late CSS/fonts/JS settle
+
+  await page.addScriptTag({ path: DESIGN_SYSTEM_JS });
+  const dsSignals = await page.evaluate(() => window.Mochi.deepDesignSystem.gather());
+  const rawTokens = await page.evaluate(gatherTokens);
+  const a11y = await page.evaluate(gatherA11y);
+  const links = await page.evaluate(gatherLinks);
+  const title = await page.title();
+
+  const screenshots = [];
+  for (const w of widths) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.waitForTimeout(350);
+    screenshots.push({ name: `full-${w}.png`, data: await page.screenshot({ fullPage: true, type: 'png' }) });
+  }
+
+  return {
+    title,
+    source: { url, host: hostOf(url), viewport: { width: widths[0], height: 900 }, ownSite: !!opts.own, scannedAt: new Date().toISOString(), ms: Date.now() - t0 },
+    dsSignals, rawTokens, a11y, links, screenshots,
+  };
+}
+
+export async function scanUrl(url, opts = {}) {
+  const widths = opts.widths || WIDTHS;
+  const browser = await launchBrowser(opts);
   try {
-    const context = await browser.newContext({ viewport: { width: widths[0], height: 900 }, deviceScaleFactor: 1 });
-    // Give the design-system gather() a harness stub, then inject the extension's own file.
-    await context.addInitScript(() => { window.Mochi = { deepScan: { addPhase() {}, writers: [] } }; });
+    const context = await newScanContext(browser, widths[0]);
     const page = await context.newPage();
-    const resp = await page.goto(url, { waitUntil: 'load', timeout: opts.timeout || 45000 });
-    if (resp && !resp.ok() && resp.status() >= 400) throw new Error(`the page returned HTTP ${resp.status()}`);
-    await page.waitForTimeout(opts.settle || 1200); // let late CSS/fonts/JS settle
-
-    await page.addScriptTag({ path: DESIGN_SYSTEM_JS });
-    const dsSignals = await page.evaluate(() => window.Mochi.deepDesignSystem.gather());
-    const rawTokens = await page.evaluate(gatherTokens);
-    const a11y = await page.evaluate(gatherA11y);
-    const title = await page.title();
-
-    const screenshots = [];
-    for (const w of widths) {
-      await page.setViewportSize({ width: w, height: 900 });
-      await page.waitForTimeout(350);
-      screenshots.push({ name: `full-${w}.png`, data: await page.screenshot({ fullPage: true, type: 'png' }) });
-    }
-
-    return {
-      title,
-      source: { url, host: hostOf(url), viewport: { width: widths[0], height: 900 }, ownSite: !!opts.own, scannedAt: new Date().toISOString(), ms: Date.now() - t0 },
-      dsSignals, rawTokens, a11y, screenshots,
-    };
+    return await scanPage(page, url, { ...opts, widths });
   } finally {
     await browser.close();
   }
 }
 
-function hostOf(url) { try { return new URL(url).host; } catch { return url; } }
+export function hostOf(url) { try { return new URL(url).host; } catch { return url; } }

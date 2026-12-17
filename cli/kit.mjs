@@ -153,4 +153,122 @@ export function buildKit(spec, screenshots) {
   return { files, bytes: zip.build(files) };
 }
 
+// ——— whole-site crawl → one combined kit ———
+const cleanSlug = s => String(s || '').toLowerCase().replace(/^www\./, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+function pageSlug(url, taken) {
+  let base;
+  try { const u = new URL(url); base = cleanSlug(u.pathname.split('/').filter(Boolean).pop()) || 'home'; }
+  catch { base = 'page'; }
+  let s = base, i = 2;
+  while (taken.has(s)) s = `${base}-${i++}`;
+  taken.add(s); return s;
+}
+
+// Sum the per-page raw token tallies into one site-wide set (colours, type,
+// spacing… are overwhelmingly consistent across a site, so this is the truth).
+function mergeRawTokens(pages) {
+  const acc = { varMap: {}, bg: {}, text: {}, border: {}, fam: {}, type: {}, space: {}, radius: {}, shadow: {} };
+  for (const p of pages) {
+    const r = p.rawTokens || {};
+    for (const [k, v] of Object.entries(r.varMap || {})) if (!(k in acc.varMap)) acc.varMap[k] = v;
+    for (const key of ['bg', 'text', 'border', 'fam', 'type', 'space', 'radius', 'shadow'])
+      for (const [k, w] of Object.entries(r[key] || {})) acc[key][k] = (acc[key][k] || 0) + w;
+  }
+  return acc;
+}
+
+// The site's design system: detect per page, then take the primary that shows
+// up on the most pages (a site uses one). Note says how consistent it was.
+function siteDesignSystem(pages) {
+  const perPage = pages.map(p => detectDesignSystem(p.dsSignals));
+  const tally = {};
+  for (const d of perPage) if (d.primary) tally[d.primary] = (tally[d.primary] || 0) + 1;
+  const primary = Object.entries(tally).sort((a, b) => b[1] - a[1])[0] || null;
+  const winner = perPage.find(d => d.primary === (primary && primary[0]));
+  if (!primary) return { primary: null, detected: [], note: 'No known CSS framework detected on any page — looks like custom CSS.' };
+  return {
+    primary: primary[0],
+    detected: winner.detected,
+    note: `${primary[0]} detected on ${primary[1]} of ${pages.length} page(s). ${winner.note}`,
+  };
+}
+
+function sitePromptMd(site) {
+  const own = site.ownSite;
+  const list = site.pages.map(p => `  - \`pages/${p.slug}/\` — ${p.title || p.url} (${p.url})`).join('\n');
+  const ds = site.designSystem;
+  const out = [
+    `# Rebuild this site — whole-site quick scan (Mochi CLI)`, '',
+    `**In one line:** rebuild the site at \`${site.host}\` — ${site.pages.length} page(s) — as a faithful, responsive copy. One shared layout, shared design tokens from \`tokens.css\`, and the per-page screenshots as the source of truth for each page's layout${own ? ', using the original content.' : ', with placeholder branding (no original logos, names, photos or copy).'}`, '',
+    '> Mochi\'s **command-line quick scan**, across the whole site: shared design tokens, design-system detection, per-page a11y and screenshots. The full deep scan (per-component styles, states, motion) is the browser extension. It followed links only — it never clicked, typed or submitted.', '',
+    '## Stack',
+    ...(ds.detected.some(d => d.confidence === 'high') ? [`- **Design system detected: ${ds.primary}.** ${ds.note} Build the whole site with it.`] : ['- Semantic HTML + CSS, shared across pages (start from `tokens.css`). Add a framework only if you recognise one in the screenshots.']),
+    '',
+    '## Steps',
+    '1. Set up one **shared layout** (header, nav, footer) and shared `tokens.css` — the measured, site-wide colours, fonts, spacing and radii.',
+    '2. Build each page under `pages/<slug>/` to match its screenshot(s); make each responsive.',
+    '3. Wire up routing between the pages (the folders below map to the site\'s URLs).',
+    '4. Keep the semantics in each page\'s `A11Y.md` section and fix the issues listed.',
+    own ? '' : '5. Use **placeholder branding** — do not reproduce the original logos, names, photos or copy.',
+    '',
+    '## Pages', list, '',
+    '## Files',
+    '- `tokens.css` — site-wide design tokens. `DESIGN-SYSTEM.md` — the framework detection. `A11Y.md` — the per-page accessibility pass. `spec.json` — everything, machine-readable. `pages/<slug>/` — each page\'s screenshots.',
+    '',
+  ].filter(l => l !== '');
+  return out.join('\n') + '\n';
+}
+
+function siteA11yMd(site) {
+  const out = ['# Accessibility — quick pass, per page', ''];
+  for (const p of site.pages) {
+    const a = p.a11y;
+    out.push(`## ${p.title || p.slug} — \`${p.url}\``);
+    out.push(`- \`lang\`: ${a.lang || '**missing**'} · \`<h1>\`: ${a.headings.h1Count}${a.headings.h1Count === 1 ? '' : ' (should be exactly 1)'} · images without \`alt\`: **${a.images.missingAlt}**/${a.images.total} · unnamed controls: **${a.controls.unnamed}**/${a.controls.total} · \`<main>\`: ${a.landmarks.main ? 'yes' : '**missing**'}`);
+    out.push('');
+  }
+  return out.join('\n') + '\n';
+}
+
+function siteReadmeMd(site) {
+  return [
+    `# Rebuild kit — ${site.host} (whole site)`, '',
+    `Made by **Mochi CLI** (whole-site crawl) on ${site.scannedAt}. ${site.pages.length} page(s) scanned of ${site.plan.found} found.`, '',
+    'Start with **PROMPT.md**, then **tokens.css** and the per-page **pages/<slug>/** screenshots. `DESIGN-SYSTEM.md`, `A11Y.md` and `spec.json` have the details.', '',
+    `Design system: ${site.designSystem.primary || 'none detected (custom CSS)'}.`, '',
+    'It followed links only — it never clicked, typed or submitted. The full deep scan (components, states, motion, scroll) is the Mochi browser extension.', '',
+  ].join('\n') + '\n';
+}
+
+export function buildCrawlKit(crawl) {
+  const taken = new Set();
+  const pages = crawl.pages.map(p => ({
+    url: p.source.url,
+    title: p.title,
+    slug: pageSlug(p.source.url, taken),
+    designSystem: detectDesignSystem(p.dsSignals),
+    a11y: p.a11y,
+    screenshots: p.screenshots.map(s => s.name),
+    _screens: p.screenshots,
+  }));
+  const tokens = shapeTokens(mergeRawTokens(crawl.pages));
+  const designSystem = siteDesignSystem(crawl.pages);
+  const site = {
+    tool: 'mochi-cli-crawl', host: crawl.host, start: crawl.start,
+    scannedAt: crawl.scannedAt, ms: crawl.ms, plan: crawl.plan, ownSite: crawl.ownSite,
+    designSystem, tokens,
+    pages: pages.map(({ _screens, ...keep }) => keep),
+  };
+  const files = [
+    { name: 'PROMPT.md', data: sitePromptMd({ ...site, pages }) },
+    { name: 'README.md', data: siteReadmeMd(site) },
+    { name: 'tokens.css', data: tokensCss(tokens) },
+    { name: 'DESIGN-SYSTEM.md', data: designSystemMd(designSystem) },
+    { name: 'A11Y.md', data: siteA11yMd({ pages }) },
+    { name: 'spec.json', data: JSON.stringify(site, null, 2) },
+    ...pages.flatMap(p => p._screens.map(s => ({ name: `pages/${p.slug}/${s.name}`, data: s.data }))),
+  ];
+  return { files, bytes: zip.build(files), site };
+}
+
 export { detectDesignSystem };
