@@ -5,3 +5,4 @@ dist/
 dev/node_modules/
 dev/package-lock.json
 tests/.out/
+cli/vendor/
