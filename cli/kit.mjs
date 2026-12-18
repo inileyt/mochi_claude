@@ -8,18 +8,13 @@
  * tokens.js is coupled to the full deep-scan harness, so it is not reused here).
  * Everything is pure/Node — no DOM, no Playwright. gather.mjs produces the input.
  */
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-
-// The extension modules are IIFEs that hang off globalThis.Mochi, exactly as the
-// unit tests load them: seed the stub harness, then require.
-globalThis.Mochi = globalThis.Mochi || { deepScan: { addPhase() {}, writers: [] } };
-const { detect: detectDesignSystem } = require('../src/deep-scan/design-system.js');
-const zip = require('../src/deep-scan/zip.js');
-const { buildAudit, auditMd } = require('../src/deep-scan/audit.js');
-// Component code: reuse the extension's own generators (code.js loads before jsx.js).
-const { componentsCss, componentsHtml, classFor, uniqueComponents } = require('../src/deep-scan/code.js');
-const { componentsJsx } = require('../src/deep-scan/jsx.js');
+// The extension's pure modules, loaded once via the shared resolver (works both
+// from a checkout and from a global install — see deep-scan.mjs).
+import { designSystem, zip, audit, code, jsx } from './deep-scan.mjs';
+const { detect: detectDesignSystem } = designSystem;
+const { buildAudit, auditMd } = audit;
+const { componentsCss, componentsHtml, classFor, uniqueComponents } = code;
+const { componentsJsx } = jsx;
 
 // ——— colour helpers (CLI side; the page hands us rgb()/rgba() strings) ———
 export function rgbToHex(str) {

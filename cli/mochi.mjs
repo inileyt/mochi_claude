@@ -13,8 +13,9 @@
 import { writeFile } from 'node:fs/promises';
 import { scanUrl } from './gather.mjs';
 import { crawlSite } from './crawl.mjs';
-import { assembleSpec, buildKit, buildCrawlKit } from './kit.mjs';
+import { assembleSpec, buildKit, buildCrawlKit, auditFile } from './kit.mjs';
 import { scanReport, crawlReport, evaluateGate } from './gate.mjs';
+import { diffSpecs, diffText } from './diff.mjs';
 
 function parseArgs(argv) {
   const a = { own: false, headful: false };
@@ -38,6 +39,7 @@ function parseArgs(argv) {
   }
   a.command = rest[0];
   a.url = rest[1];
+  a.url2 = rest[2]; // diff takes a second url
   return a;
 }
 
@@ -46,6 +48,7 @@ const USAGE = `Mochi CLI — rebuild kit from a URL, headless.
 Usage:
   mochi scan <url> [options]     one page → a rebuild kit
   mochi crawl <url> [options]    the whole site → one combined rebuild kit
+  mochi diff <url-a> <url-b>     compare two pages — what changed (design, grade, components, a11y)
 
 Options:
   -o, --out <file>     where to write the .zip (default: rebuild-<host>-<date>.zip)
@@ -74,13 +77,34 @@ function slug(host) { return String(host || 'page').replace(/^www\./, '').replac
 function today() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 const isUrl = u => /^https?:\/\//i.test(u) || /^file:\/\//i.test(u);
 
+const COMMANDS = ['scan', 'crawl', 'diff'];
+
 export async function run(argv) {
   const a = parseArgs(argv);
-  if (!['scan', 'crawl'].includes(a.command) || !a.url) { console.log(USAGE); return a.command && !['scan', 'crawl'].includes(a.command) ? 1 : 0; }
+  if (!COMMANDS.includes(a.command) || !a.url) { console.log(USAGE); return a.command && !COMMANDS.includes(a.command) ? 1 : 0; }
   if (!isUrl(a.url)) { console.error('Error: <url> must start with http://, https:// or file://'); return 1; }
+  if (a.command === 'diff' && (!a.url2 || !isUrl(a.url2))) { console.error('Error: diff needs two urls — mochi diff <url-a> <url-b>'); return 1; }
 
+  if (a.command === 'diff') return runDiff(a);
   if (a.command === 'crawl') return runCrawl(a);
   return runScan(a);
+}
+
+// Scan one url and return a spec with its audit filled in (no files written).
+async function specOf(url, a) {
+  const g = await scanUrl(url, { own: a.own, widths: a.widths || [1440], headful: a.headful, timeout: a.timeout });
+  const spec = assembleSpec(g);
+  spec.audit = auditFile(spec.tokens, spec.a11y, spec.source.ownSite).audit;
+  return spec;
+}
+
+async function runDiff(a) {
+  console.error(`Comparing ${a.url}  vs  ${a.url2} …`);
+  const [specA, specB] = [await specOf(a.url, a), await specOf(a.url2, a)];
+  const d = diffSpecs(specA, specB);
+  if (a.json) console.log(JSON.stringify(d, null, 2));
+  else process.stdout.write(diffText(d));
+  return 0;
 }
 
 // Print the JSON report (stdout, for pipes) and/or judge the CI gate. Returns

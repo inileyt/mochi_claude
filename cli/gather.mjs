@@ -7,13 +7,15 @@
  *   - full-page screenshots at four widths
  * Read-only: it loads the page and reads it. It never clicks, types or submits.
  */
-import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { deepScanPath } from './deep-scan.mjs';
 // Playwright resolves via CommonJS from the environment (no local node_modules),
 // so load it with createRequire rather than a bare ESM import.
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const DESIGN_SYSTEM_JS = fileURLToPath(new URL('../src/deep-scan/design-system.js', import.meta.url));
+// Injected into the page to collect design-system signals — resolved so it works
+// both from a checkout and from a global install (see deep-scan.mjs).
+const DESIGN_SYSTEM_JS = deepScanPath('design-system.js');
 const WIDTHS = [1440, 1024, 768, 390];
 
 // ——— in-page gatherers (run in the browser via page.evaluate) ———
