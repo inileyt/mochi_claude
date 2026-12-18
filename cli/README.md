@@ -39,12 +39,33 @@ Options:
 | `-j, --concurrency <n>` | **crawl only** — pages to scan at once (default: 1, max: 4) |
 | `--timeout <seconds>` | page-load timeout (default: 45) |
 | `--headful` | show the browser (default: headless) |
+| `--json` | print a machine-readable report to **stdout** (pipe-friendly) |
+| `--no-zip` | skip writing the `.zip` (just report / gate) |
+| `--min-grade <A–F>` | **gate** — exit non-zero if the audit grade is below this letter |
+| `--max-contrast-fails <n>` | **gate** — exit non-zero if more than `n` WCAG-AA contrast failures |
 
 Example:
 
 ```bash
 node cli/mochi.mjs scan https://example.com -o kit.zip --own --widths 1440,768
 ```
+
+## Use it as a CI gate
+
+`scan` and `crawl` can double as a **CI (continuous-integration) check** — fail
+the build when a design or accessibility bar isn't met. The human summary goes to
+`stderr`, so `stdout` stays clean JSON for `jq`:
+
+```bash
+# Fail the job if the page drops below a B, or has any failing-contrast text.
+node cli/mochi.mjs scan https://example.com --no-zip --min-grade B --max-contrast-fails 0
+
+# Capture the report for a dashboard.
+node cli/mochi.mjs scan https://example.com --no-zip --json > report.json
+```
+
+Exit codes: **0** ok · **1** usage/runtime error · **2** a gate threshold was not met.
+For `crawl`, the contrast gate sums failures across every scanned page.
 
 ## Whole-site crawl
 
