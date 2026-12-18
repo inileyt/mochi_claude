@@ -90,6 +90,31 @@ Mochi does its work in your browser and keeps what it saves in `chrome.storage.l
 
 claude.ai (and ChatGPT, Gemini) change their pages from time to time. Mochi recognises the chat by a few markers listed per site in `src/sites/*.js`; if it still appears but stops reacting, that's the only file that needs updating. If nothing matches, Mochi stays as a plain companion and the chat is never affected either way.
 
+## From the terminal (CLI & MCP)
+
+Mochi also has a **command-line companion** in [`cli/`](cli/README.md) — a
+scriptable subset of the extension's Deep scan that runs in headless Chromium
+(Playwright). The extension itself still runs in Chrome; the CLI is a separate
+tool that reuses the extension's own scan logic.
+
+```bash
+node cli/mochi.mjs scan https://example.com     # one page  → a rebuild kit (.zip)
+node cli/mochi.mjs crawl https://example.com     # whole site → one combined kit
+```
+
+Each kit holds `tokens.css`, `components.css`/`.html`/`.jsx` (the detected
+buttons, inputs and cards as code), `DESIGN-SYSTEM.md`, `AUDIT.md` (a design +
+accessibility grade), `A11Y.md`, `spec.json` and screenshots. `crawl` follows
+same-origin links and the sitemap only, respects `robots.txt`, skips
+login/cart/checkout/account and file links, and caps the page count.
+
+There is also an **MCP server** (`node cli/mcp.mjs`) exposing `mochi_scan` and
+`mochi_crawl`, so an MCP-aware assistant can ask Mochi to scan a page or a site.
+
+Like the extension, the CLI is read-only: it loads and reads pages; it **never
+clicks, types or submits**, and a fresh headless browser sees only logged-out
+content. Full details and options are in **[cli/README.md](cli/README.md)**.
+
 ## For developers
 
 Source layout, the data formats for outfits/characters/vibes, the test suite and how to contribute (including new languages and outfits) are documented in **[CONTRIBUTING.md](CONTRIBUTING.md)** and **[dev/README.md](dev/README.md)**. The `spec.json` schema is in [docs/rebuild-spec.schema.md](docs/rebuild-spec.schema.md).

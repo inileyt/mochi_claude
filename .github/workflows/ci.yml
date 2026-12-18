@@ -35,6 +35,14 @@ jobs:
         if: steps.has_cli.outputs.yes == 'true'
         with:
           node-version: '22'
+      - name: Cache the Playwright browser
+        if: steps.has_cli.outputs.yes == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          # Keyed on cli/package.json, which pins the Playwright version — a bump
+          # invalidates the cache so the matching browser is fetched.
+          key: ${{ runner.os }}-playwright-${{ hashFiles('cli/package.json') }}
       - name: Install CLI dependencies
         if: steps.has_cli.outputs.yes == 'true'
         working-directory: cli
@@ -42,6 +50,8 @@ jobs:
       - name: Install Chromium for Playwright
         if: steps.has_cli.outputs.yes == 'true'
         working-directory: cli
+        # On a cache hit the browser is already present, so this only ensures the
+        # OS libraries and skips the download.
         run: npx playwright install --with-deps chromium
       - name: CLI + MCP tests
         if: steps.has_cli.outputs.yes == 'true'
