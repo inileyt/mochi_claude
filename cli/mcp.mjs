@@ -60,6 +60,9 @@ const TOOLS = [{
       own: { type: 'boolean', description: 'Set when it is your own site, so the kit keeps the original content instead of the placeholder-branding note. Default false.' },
       widths: { type: 'array', items: { type: 'number' }, description: 'Screenshot widths in px. Default [1440] (a crawl is many pages).' },
       cap: { type: 'number', description: 'How many pages to scan. Default 10, hard max 25.' },
+      include: { type: 'array', items: { type: 'string' }, description: 'Only follow paths matching these globs (e.g. ["/blog/*"]). * = any run, ? = one char, matched against the URL pathname. The start page is always scanned.' },
+      exclude: { type: 'array', items: { type: 'string' }, description: 'Skip paths matching these globs (e.g. ["*/tag/*"]). Applied after include.' },
+      concurrency: { type: 'number', description: 'Pages to scan at once. Default 1 (sequential), max 4.' },
     },
     required: ['url'],
   },
@@ -115,6 +118,9 @@ async function runCrawl(args) {
   log(`Crawling ${url} (following links only) …`);
   const crawl = await crawlSite(url, {
     own: !!args.own, widths, cap: args.cap,
+    include: Array.isArray(args.include) ? args.include : undefined,
+    exclude: Array.isArray(args.exclude) ? args.exclude : undefined,
+    concurrency: args.concurrency,
     onProgress: e => { if (e.phase === 'page') log(`  → ${e.url}`); else if (e.phase === 'skip') log(`  ✗ ${e.url} (${e.error})`); },
   });
   const { files, bytes, site } = buildCrawlKit(crawl);

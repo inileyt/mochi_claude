@@ -6,7 +6,7 @@
  */
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { normalize, looksRisky, parseRobots, robotsBlocks, buildPlan } from './crawl.mjs';
+import { normalize, looksRisky, parseRobots, robotsBlocks, buildPlan, globToRe } from './crawl.mjs';
 import { crawlSite } from './crawl.mjs';
 import { buildCrawlKit } from './kit.mjs';
 
@@ -45,6 +45,28 @@ assert.ok(!plan.urls.includes('https://other.com/a'), 'cross-origin excluded');
 assert.equal(new Set(plan.urls).size, plan.urls.length, 'no duplicates');
 assert.ok(buildPlan({ start: 'https://x.com/', origin: 'https://x.com', links: ['https://x.com/a', 'https://x.com/b', 'https://x.com/c'], cap: 2 }).urls.length === 2, 'cap respected');
 
+// ——— pure: glob → regexp, matched against the pathname ———
+assert.ok(globToRe('/blog/*').test('/blog/hello') && !globToRe('/blog/*').test('/about'), '* matches a run');
+assert.ok(globToRe('/post/?').test('/post/5') && !globToRe('/post/?').test('/post/55'), '? matches one char');
+assert.ok(globToRe('/a.b').test('/a.b') && !globToRe('/a.b').test('/axb'), 'the dot is literal, not any-char');
+
+// ——— pure: plan filters — include keeps, exclude drops, start always kept ———
+const inc = buildPlan({
+  start: 'https://x.com/', origin: 'https://x.com',
+  links: ['https://x.com/blog/a', 'https://x.com/about', 'https://x.com/blog/b'],
+  include: ['/blog/*'],
+});
+assert.ok(inc.urls.includes('https://x.com/'), 'start page kept despite include filter');
+assert.ok(inc.urls.includes('https://x.com/blog/a') && inc.urls.includes('https://x.com/blog/b'), 'included paths kept');
+assert.ok(!inc.urls.includes('https://x.com/about'), 'paths not matching include are dropped');
+
+const exc = buildPlan({
+  start: 'https://x.com/', origin: 'https://x.com',
+  links: ['https://x.com/blog/a', 'https://x.com/about'],
+  exclude: ['*/about'],
+});
+assert.ok(exc.urls.includes('https://x.com/blog/a') && !exc.urls.includes('https://x.com/about'), 'excluded path dropped, others kept');
+
 // ——— end to end: crawl the fixture site, check the combined kit ———
 const start = new URL('../test/deep-scan/site/index.html', import.meta.url).href;
 const crawl = await crawlSite(start, { widths: [1024], cap: 10 });
@@ -78,4 +100,12 @@ assert.ok(Array.isArray(parsed.components) && parsed.components.length > 0, 'sit
 assert.ok(parsed.pages.every(p => p.slug && p.url), 'every page has a slug and url');
 assert.ok(Buffer.from(bytes.slice(0, 2)).equals(Buffer.from([0x50, 0x4b])), 'valid zip (PK magic)');
 
-console.log(`ok   mochi crawl: planning + end-to-end crawl of the ${crawl.pages.length}-page fixture → valid combined kit`);
+// ——— end to end: filters + concurrency on the same fixture ———
+const crawl2 = await crawlSite(start, { widths: [1024], cap: 10, exclude: ['*/about.html'], concurrency: 2 });
+const urls2 = crawl2.pages.map(p => p.source.url);
+assert.ok(urls2.some(u => u.endsWith('index.html')), 'start page still scanned with filters + concurrency');
+assert.ok(urls2.some(u => u.endsWith('pricing.html')), 'pricing still scanned');
+assert.ok(!urls2.some(u => u.endsWith('about.html')), 'excluded about.html was NOT scanned');
+assert.ok(!urls2.some(u => u.endsWith('login.html')), 'risky login still not scanned');
+
+console.log(`ok   mochi crawl: planning + filters + end-to-end crawl of the ${crawl.pages.length}-page fixture (and a filtered, concurrent pass) → valid combined kit`);
