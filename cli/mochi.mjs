@@ -25,6 +25,9 @@ function parseArgs(argv) {
     else if (v === '--headful') a.headful = true;
     else if (v === '--widths') a.widths = argv[++i].split(',').map(n => parseInt(n, 10)).filter(Boolean);
     else if (v === '--cap' || v === '--max-pages') a.cap = parseInt(argv[++i], 10);
+    else if (v === '--concurrency' || v === '-j') a.concurrency = parseInt(argv[++i], 10);
+    else if (v === '--include') (a.include ||= []).push(...argv[++i].split(',').map(s => s.trim()).filter(Boolean));
+    else if (v === '--exclude') (a.exclude ||= []).push(...argv[++i].split(',').map(s => s.trim()).filter(Boolean));
     else if (v === '--timeout') a.timeout = parseInt(argv[++i], 10) * 1000;
     else rest.push(v);
   }
@@ -45,6 +48,9 @@ Options:
   --widths <list>      screenshot widths, comma-separated
                        (scan default: 1440,1024,768,390; crawl default: 1440)
   --cap <n>            crawl: how many pages to scan (default: 10, max: 25)
+  --include <globs>    crawl: only follow paths matching these globs (comma-sep, e.g. /blog/*)
+  --exclude <globs>    crawl: skip paths matching these globs (comma-sep, e.g. */tag/*)
+  -j, --concurrency <n>  crawl: pages to scan at once (default: 1, max: 4)
   --timeout <seconds>  page load timeout (default: 45)
   --headful            show the browser (default: headless)
 
@@ -83,6 +89,7 @@ async function runCrawl(a) {
   console.error(`Crawling ${a.url} (following links only) …`);
   const crawl = await crawlSite(a.url, {
     own: a.own, widths: a.widths, cap: a.cap, headful: a.headful, timeout: a.timeout,
+    include: a.include, exclude: a.exclude, concurrency: a.concurrency,
     onProgress: e => { if (e.phase === 'page') console.error(`  → ${e.url}`); else if (e.phase === 'skip') console.error(`  ✗ ${e.url} (${e.error})`); },
   });
   const { bytes, site } = buildCrawlKit(crawl);

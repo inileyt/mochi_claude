@@ -34,6 +34,9 @@ Options:
 | `--own` | your own site — skip the placeholder-branding note |
 | `--widths <list>` | screenshot widths, comma-separated (scan default: `1440,1024,768,390`; crawl default: `1440`) |
 | `--cap <n>` | **crawl only** — how many pages to scan (default: 10, max: 25) |
+| `--include <globs>` | **crawl only** — only follow paths matching these globs (comma-separated, e.g. `/blog/*`) |
+| `--exclude <globs>` | **crawl only** — skip paths matching these globs (comma-separated, e.g. `*/tag/*`) |
+| `-j, --concurrency <n>` | **crawl only** — pages to scan at once (default: 1, max: 4) |
 | `--timeout <seconds>` | page-load timeout (default: 45) |
 | `--headful` | show the browser (default: headless) |
 
@@ -47,6 +50,7 @@ node cli/mochi.mjs scan https://example.com -o kit.zip --own --widths 1440,768
 
 ```bash
 node cli/mochi.mjs crawl https://example.com --cap 12
+node cli/mochi.mjs crawl https://example.com --include '/blog/*' --exclude '*/tag/*' -j 3
 ```
 
 `crawl` scans a whole site in one go and writes **one combined kit**: a shared
@@ -60,7 +64,10 @@ It discovers pages the same careful way the browser extension does, and
 - same-origin links on the start page, plus the site's own `sitemap.xml`;
 - `robots.txt` is respected;
 - login / logout / cart / checkout / account / admin pages and file links are skipped;
-- the page count is capped (`--cap`, default 10, hard max 25).
+- the page count is capped (`--cap`, default 10, hard max 25);
+- you can narrow what's followed with `--include` / `--exclude` glob filters (matched
+  against the URL path; the start page is always scanned), and scan a few pages at
+  once with `-j` / `--concurrency` (default 1, max 4 — a polite ceiling).
 
 ## MCP server
 
@@ -77,8 +84,9 @@ tools, each writing the `.zip` and returning a summary with `PROMPT.md` and
 `tokens.css` inlined:
 
 - **`mochi_scan`** (`{ url, out?, own?, widths? }`) — one page.
-- **`mochi_crawl`** (`{ url, out?, own?, widths?, cap? }`) — the whole site (same
-  link-following, robots and page-cap rules as the `crawl` command).
+- **`mochi_crawl`** (`{ url, out?, own?, widths?, cap?, include?, exclude?, concurrency? }`) —
+  the whole site (same link-following, robots and page-cap rules as the `crawl`
+  command; `include`/`exclude` are glob arrays, `concurrency` defaults to 1, max 4).
 
 No new dependency — it is hand-rolled on top of the same scan core, so
 Playwright stays the only one.
