@@ -5,8 +5,24 @@
   "type": "module",
   "description": "Mochi Deep Scan from the command line — open a URL in a headless browser and write a rebuild kit (screenshots, design tokens, design-system detection, a quick a11y pass).",
   "bin": { "mochi": "./mochi.mjs", "mochi-mcp": "./mcp.mjs" },
+  "files": [
+    "mochi.mjs",
+    "mcp.mjs",
+    "gather.mjs",
+    "crawl.mjs",
+    "kit.mjs",
+    "gate.mjs",
+    "diff.mjs",
+    "deep-scan.mjs",
+    "vendor/",
+    "scripts/vendor.mjs",
+    "README.md"
+  ],
   "scripts": {
-    "test": "node mochi.test.mjs && node crawl.test.mjs && node audit.test.mjs && node component.test.mjs && node gate.test.mjs && node mcp.test.mjs"
+    "vendor": "node scripts/vendor.mjs",
+    "prepack": "node scripts/vendor.mjs",
+    "prepare": "node scripts/vendor.mjs",
+    "test": "node mochi.test.mjs && node crawl.test.mjs && node audit.test.mjs && node component.test.mjs && node gate.test.mjs && node diff.test.mjs && node install.test.mjs && node mcp.test.mjs"
   },
   "dependencies": {
     "playwright": "1.63.0"

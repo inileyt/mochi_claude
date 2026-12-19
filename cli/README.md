@@ -20,6 +20,20 @@ scroll behaviour — is the **browser extension**, which needs a real browser
 session (and your logins). The CLI is read-only: it loads and reads the page;
 it **never clicks, types or submits**.
 
+## Install (optional)
+
+Run it in place with `node cli/mochi.mjs …`, or install it so `mochi` is on your
+`PATH` anywhere:
+
+```bash
+cd cli && npm install -g .
+mochi scan https://example.com
+```
+
+The install bundles the extension's pure deep-scan modules into `cli/vendor/` (an
+automatic `prepare`/`prepack` step), so the global `mochi` works outside the repo.
+Playwright and its Chromium must be available on the machine.
+
 ## Use
 
 ```bash
@@ -90,7 +104,19 @@ It discovers pages the same careful way the browser extension does, and
   against the URL path; the start page is always scanned), and scan a few pages at
   once with `-j` / `--concurrency` (default 1, max 4 — a polite ceiling).
 
-## MCP server
+## Compare two pages
+
+```bash
+node cli/mochi.mjs diff https://old.example.com https://new.example.com
+node cli/mochi.mjs diff https://a.example.com https://b.example.com --json
+```
+
+`diff` scans both pages and prints **what changed** between them — the design
+system, the audit grade (with the score delta), colour roles, fonts, spacing
+base, the component set (added / removed), and the accessibility headline
+(contrast failures, missing `alt`, `<h1>` count, `lang`). Good for a
+before/after on a redesign, or checking one page against another. `--json` emits
+the structured diff instead of the text summary. Read-only, like the rest.
 
 The same quick scan is exposed over the **Model Context Protocol (MCP)** — the
 open standard MCP-aware assistants (Claude Desktop, some editors) use to call
@@ -139,11 +165,14 @@ your `PATH` and can be used in place of `node .../cli/mcp.mjs`.)
 
 ```bash
 node cli/mochi.test.mjs       # CLI: colour/token shaping + end-to-end scan of the fixture
-node cli/crawl.test.mjs       # crawl: planning + end-to-end crawl of the 3-page fixture site
+node cli/crawl.test.mjs       # crawl: planning + filters + end-to-end crawl of the fixture site
 node cli/audit.test.mjs       # audit: grading + findings + AUDIT.md in the kit (pure)
 node cli/component.test.mjs   # components: components.css/.html/.jsx in the kit (pure)
+node cli/gate.test.mjs        # gate: JSON report + CI thresholds (pure)
+node cli/diff.test.mjs        # diff: structured spec diff + self-diff is empty end to end
+node cli/install.test.mjs     # install: vendoring + the deep-scan resolver's global-install fallback
 node cli/mcp.test.mjs         # MCP: handshake + tools/list + tools/call scanning the fixture
 ```
 
 They scan the repo's own `test/deep-scan/` fixtures and assert the produced
-kit. `npm test` (in `cli/`) runs all five.
+kit. `npm test` (in `cli/`) runs all eight.
